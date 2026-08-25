@@ -1,0 +1,1843 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>藏品保管库 ・ 异环 即刻落槌</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #12151b;
+    --bg-panel: #1a1f28;
+    --bg-panel-raised: #1f2530;
+    --brass: #c6a15b;
+    --brass-bright: #e4c077;
+    --brass-dim: rgba(198,161,91,0.28);
+    --ivory: #ece5d6;
+    --muted: #8a92a3;
+    --emerald: #4a8b76;
+    --crimson: #a85252;
+    --line: rgba(198,161,91,0.18);
+    --radius: 6px;
+    --cell: 42px;
+    font-size: 16px;
+  }
+
+  *{ box-sizing: border-box; }
+
+  body{
+    margin: 0;
+    background:
+      repeating-linear-gradient(135deg, rgba(255,255,255,0.012) 0 2px, transparent 2px 6px),
+      radial-gradient(ellipse at top, #171c24 0%, var(--bg) 55%);
+    color: var(--ivory);
+    font-family: "IBM Plex Sans", "Noto Sans TC", sans-serif;
+    min-height: 100vh;
+    padding: 32px 24px 60px;
+  }
+
+  .app{ max-width: 1180px; margin: 0 auto; }
+
+  header{ margin-bottom: 28px; }
+  .eyebrow{
+    font-family: "IBM Plex Mono", monospace;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    font-size: 0.72rem;
+    color: var(--brass);
+    margin: 0 0 8px;
+  }
+  h1{
+    font-family: "Fraunces", serif;
+    font-weight: 600;
+    font-size: 2.1rem;
+    margin: 0 0 6px;
+    letter-spacing: 0.01em;
+  }
+  .sub{
+    color: var(--muted);
+    font-size: 0.92rem;
+    margin: 0;
+  }
+
+  .layout{
+    display: flex;
+    gap: 22px;
+    align-items: flex-start;
+  }
+  @media (max-width: 980px){
+    .layout{ flex-direction: column; }
+  }
+
+  section.panel{
+    background: linear-gradient(180deg, var(--bg-panel-raised), var(--bg-panel));
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 20px;
+  }
+
+  /* ---------- Vault (left) ---------- */
+  .vault-panel{ flex: 0 0 auto; }
+
+  .panel-title{
+    font-family: "Fraunces", serif;
+    font-size: 1.15rem;
+    font-weight: 600;
+    margin: 0 0 4px;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .panel-title .cap{
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.72rem;
+    color: var(--muted);
+    font-weight: 400;
+  }
+
+  .vault-scroll{
+    overflow-x: auto;
+    margin-top: 16px;
+    padding-bottom: 4px;
+  }
+
+  .vault-grid{
+    display: grid;
+    grid-template-columns: repeat(15, var(--cell));
+    grid-template-rows: repeat(8, var(--cell));
+    gap: 3px;
+    width: max-content;
+  }
+
+  .cell{
+    border-radius: 4px;
+    background:
+      repeating-linear-gradient(45deg, rgba(198,161,91,0.05) 0 3px, transparent 3px 7px),
+      #171b23;
+    box-shadow: inset 0 0 0 1px rgba(198,161,91,0.14), inset 0 2px 4px rgba(0,0,0,0.45);
+  }
+
+  .item-block{
+    border-radius: 4px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 3px 4px;
+    overflow: hidden;
+    color: #f4efe2;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14), 0 3px 8px rgba(0,0,0,0.35);
+    animation: stamp-in 340ms cubic-bezier(.2,.9,.3,1.2) both;
+    cursor: default;
+  }
+  @keyframes stamp-in{
+    from{ opacity: 0; transform: scale(0.82) rotate(-2deg); }
+    to{ opacity: 1; transform: scale(1) rotate(0deg); }
+  }
+  .item-name{
+    font-weight: 600;
+    font-size: 0.74rem;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  .item-rev{
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.66rem;
+    opacity: 0.88;
+    margin-top: 2px;
+  }
+
+  .current-label{
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    color: var(--brass-bright);
+    margin: 10px 0 0;
+  }
+
+  .vault-summary{
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .vault-summary strong{ color: var(--ivory); }
+  .vault-summary .mono{ font-family: "IBM Plex Mono", monospace; color: var(--brass-bright); }
+  .vault-summary .divider{ margin: 0 6px; color: var(--brass-dim); }
+  .summary-pending{ font-style: italic; }
+  .summary-warn{ color: #e0b56a; font-style: italic; }
+
+  .history-section{
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .history-header{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .history-list{
+    max-height: 220px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .history-empty{
+    color: var(--muted);
+    font-size: 0.8rem;
+    padding: 10px 2px;
+  }
+  .history-row{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--bg-panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 9px 12px;
+    cursor: pointer;
+    font-size: 0.82rem;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .history-row:hover{ border-color: var(--brass-dim); }
+  .history-row.active{
+    border-color: var(--brass);
+    background: rgba(198,161,91,0.1);
+  }
+  .history-row .h-label{ color: var(--ivory); font-weight: 600; }
+  .history-row .h-meta{
+    font-family: "IBM Plex Mono", monospace;
+    color: var(--muted);
+    font-size: 0.76rem;
+  }
+  .history-row.active .h-meta{ color: var(--brass-bright); }
+
+  /* ---------- Manifest (right) ---------- */
+  .manifest-panel{ flex: 1 1 380px; min-width: 320px; }
+
+  .manifest-controls{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 14px 0 12px;
+  }
+
+  button{
+    font-family: "IBM Plex Sans", sans-serif;
+    font-size: 0.84rem;
+    font-weight: 600;
+    border-radius: 5px;
+    border: 1px solid var(--brass-dim);
+    background: transparent;
+    color: var(--ivory);
+    padding: 8px 14px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, transform 0.1s;
+  }
+  button:hover{ border-color: var(--brass); background: rgba(198,161,91,0.08); }
+  button:active{ transform: translateY(1px); }
+  button:disabled{ opacity: 0.5; cursor: not-allowed; }
+
+  button.primary{
+    background: linear-gradient(180deg, var(--brass-bright), var(--brass));
+    color: #1b1408;
+    border-color: transparent;
+  }
+  button.primary:hover{ filter: brightness(1.06); background: linear-gradient(180deg, var(--brass-bright), var(--brass)); }
+
+  button.row-btn{
+    padding: 5px 9px;
+    font-size: 0.74rem;
+    border-color: var(--brass-dim);
+    color: var(--muted);
+  }
+  button.row-btn:hover{ color: var(--ivory); }
+
+  button.ghost-danger{
+    border-color: rgba(168,82,82,0.4);
+    color: #d19b9b;
+    padding: 5px 9px;
+    font-size: 0.74rem;
+  }
+  button.ghost-danger:hover{ background: rgba(168,82,82,0.12); border-color: var(--crimson); }
+
+  select{
+    font-family: "IBM Plex Sans", sans-serif;
+    font-size: 0.82rem;
+    background: var(--bg-panel-raised);
+    color: var(--ivory);
+    border: 1px solid var(--brass-dim);
+    border-radius: 5px;
+    padding: 7px 10px;
+  }
+
+  .sort-row{ display:flex; align-items:center; gap:6px; margin-left: auto; }
+  .sort-row label{ font-size: 0.78rem; color: var(--muted); }
+
+  .list-wrap{
+    border-top: 1px solid var(--line);
+    padding-top: 6px;
+  }
+
+  .item-row{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 4px;
+    border-bottom: 1px solid var(--line);
+    flex-wrap: wrap;
+  }
+  .item-row .swatch{
+    width: 10px; height: 10px; border-radius: 2px; flex: 0 0 auto;
+  }
+  .item-row .item-icon{
+    font-size: 1.05rem;
+    line-height: 1;
+    flex: 0 0 auto;
+  }
+  .item-block .item-emoji{
+    font-size: 1.05rem;
+    margin-right: 4px;
+  }
+  .item-row .info{ flex: 1 1 140px; min-width: 0; }
+  .item-row .name{
+    font-weight: 600; font-size: 0.9rem;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .item-row .meta{
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.72rem;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .item-row .meta .rev{ color: var(--emerald); }
+  .item-row .status{
+    font-size: 0.66rem;
+    font-family: "IBM Plex Mono", monospace;
+    padding: 2px 6px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .status.in{ color: #bfe3d4; background: rgba(74,139,118,0.18); }
+  .status.out{ color: #8a92a3; background: rgba(138,146,163,0.14); }
+  .status.partial{ color: #f0d9a8; background: rgba(198,161,91,0.18); }
+
+  /* Quantity stepper */
+  .qty-ctrl{
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 0 auto;
+  }
+  .qty-ctrl .qbtn{
+    width: 22px; height: 22px;
+    padding: 0;
+    font-size: 0.9rem;
+    line-height: 1;
+    border-radius: 5px;
+    border: 1px solid var(--brass-dim);
+    background: var(--bg-panel-raised);
+    color: var(--brass-bright);
+  }
+  .qty-ctrl .qbtn:hover{ background: rgba(198,161,91,0.14); border-color: var(--brass); }
+  .qty-ctrl .qnum{
+    min-width: 20px;
+    text-align: center;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.82rem;
+    color: var(--ivory);
+  }
+  .item-row .actions{ display: flex; gap: 6px; flex: 0 0 auto; }
+
+  .empty-state{
+    color: var(--muted);
+    font-size: 0.85rem;
+    padding: 26px 6px;
+    text-align: center;
+    line-height: 1.7;
+  }
+
+  /* ---------- Calc progress (live, chunked) ---------- */
+  .calc-progress{
+    flex: 1 1 auto;
+    height: 6px;
+    min-width: 90px;
+    background: rgba(198,161,91,0.15);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .calc-progress-fill{
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--brass), var(--brass-bright));
+    transition: width 0.12s linear;
+  }
+  .calc-pct{
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.74rem;
+    color: var(--brass-bright);
+    white-space: nowrap;
+  }
+
+  /* ---------- Compare panel ---------- */
+  .compare-panel{
+    margin-top: 12px;
+    padding: 12px;
+    border: 1px solid var(--brass-dim);
+    border-radius: 6px;
+    background: rgba(198,161,91,0.06);
+    font-size: 0.82rem;
+  }
+  .compare-title{ font-family: "Fraunces", serif; font-weight: 600; margin-bottom: 8px; color: var(--brass-bright); }
+  .compare-row{ display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; }
+  .compare-row .mono{ font-family: "IBM Plex Mono", monospace; color: var(--brass-bright); }
+  .compare-diff{ margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--ivory); }
+  .compare-hint{ margin-top: 8px; color: var(--muted); font-style: italic; }
+  .history-row.compare-sel{ border-color: var(--emerald); background: rgba(74,139,118,0.12); }
+
+  /* ---------- Quick-add default ---------- */
+  .quick-default{
+    font-size: 0.72rem;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .quick-default input{
+    width: 72px;
+    background: var(--bg-panel-raised);
+    color: var(--ivory);
+    border: 1px solid var(--brass-dim);
+    border-radius: 5px;
+    padding: 4px 6px;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.74rem;
+  }
+
+  /* ---------- Calc buttons (metric split) ---------- */
+  .calc-buttons{ display: flex; gap: 8px; flex-wrap: wrap; width: 100%; }
+  .calc-btn{ flex: 1 1 auto; }
+
+  /* ---------- Quick-add collapsible ---------- */
+  .quick-toggle{ cursor: pointer; }
+  .quick-toggle:hover{ color: var(--brass-bright); }
+  .quick-toggle .chev{
+    font-family: "IBM Plex Mono", monospace;
+    color: var(--brass);
+    font-size: 0.8rem;
+    display: inline-block;
+  }
+  .quick-body{ margin-top: 10px; }
+
+  /* ---------- Preset library ---------- */
+  .preset-list{
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .preset-chip{
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    text-align: left;
+    padding: 8px 10px;
+    background: var(--bg-panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: border-color .15s, background .15s, transform .1s;
+  }
+  .preset-chip .preset-badge{
+    position: absolute;
+    top: 4px; right: 6px;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.66rem;
+    color: var(--brass-bright);
+    background: rgba(198,161,91,0.18);
+    border-radius: 999px;
+    padding: 1px 5px;
+  }
+  .preset-chip:hover{ border-color: var(--brass); background: rgba(198,161,91,0.08); }
+  .preset-chip:active{ transform: translateY(1px); }
+  .preset-ico{ font-size: 1.1rem; line-height: 1; }
+  .preset-name{ font-weight: 600; font-size: 0.82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .preset-meta{ font-family: "IBM Plex Mono", monospace; font-size: 0.7rem; color: var(--muted); }
+
+  /* ---------- In-app confirm / merge dialogs ---------- */
+  .confirm-msg{
+    font-size: 0.86rem;
+    color: var(--muted);
+    line-height: 1.6;
+    margin: 0 0 16px;
+    white-space: pre-line;
+  }
+
+  /* ---------- Modal ---------- */
+  .modal-overlay{
+    position: fixed; inset: 0;
+    background: rgba(8,10,14,0.6);
+    backdrop-filter: blur(3px);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 50;
+  }
+  .modal-overlay[hidden]{ display: none; }
+
+  .modal{
+    width: 360px;
+    max-width: 90vw;
+    background: var(--bg-panel-raised);
+    border: 1px solid var(--brass-dim);
+    border-radius: 10px;
+    padding: 22px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  }
+  .modal h2{
+    font-family: "Fraunces", serif;
+    font-size: 1.2rem;
+    margin: 0 0 16px;
+  }
+  .modal label{
+    display: block;
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  .modal input{
+    width: 100%;
+    margin-top: 6px;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--brass-dim);
+    color: var(--ivory);
+    font-size: 0.95rem;
+    font-family: "IBM Plex Sans", sans-serif;
+    padding: 6px 2px;
+  }
+  .modal input:focus{ outline: none; border-bottom-color: var(--brass-bright); }
+  .modal .row2{ display: flex; gap: 14px; }
+  .modal .row2 label{ flex: 1; }
+  .modal .row3{ display: flex; gap: 10px; margin-top: 6px; }
+  .modal .row3 label{ flex: 1; }
+  .modal-error{
+    color: #e0a3a3;
+    font-size: 0.76rem;
+    min-height: 16px;
+    margin-top: -6px;
+    margin-bottom: 10px;
+  }
+  .modal-actions{
+    display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px;
+  }
+
+  .toast{
+    position: fixed;
+    left: 50%; bottom: 28px;
+    transform: translateX(-50%) translateY(8px);
+    background: var(--bg-panel-raised);
+    border: 1px solid var(--brass);
+    color: var(--ivory);
+    padding: 10px 18px;
+    border-radius: 6px;
+    font-size: 0.84rem;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 60;
+    max-width: 80vw;
+    text-align: center;
+  }
+  .toast.show{ opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ---------- Quick-add (5×5 preset thumbnails) ---------- */
+  .quick-section{
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .quick-grid{
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+    margin-top: 4px;
+  }
+  .quick-cell{
+    position: relative;
+    aspect-ratio: 1 / 1;
+    background: #171b23;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 6px;
+    cursor: pointer;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    grid-template-rows: repeat(5, 1fr);
+    gap: 2px;
+    transition: border-color 0.15s, transform 0.1s;
+  }
+  .quick-cell:hover{ border-color: var(--brass); }
+  .quick-cell:active{ transform: translateY(1px); }
+  .quick-cell.disabled{ opacity: 0.45; cursor: not-allowed; }
+  .quick-cell .px{
+    background: #0d1015;
+    border-radius: 1px;
+  }
+  .quick-cell .px.on{
+    background: linear-gradient(180deg, #d96a6a, #a85252);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.18);
+  }
+  .quick-cell .qcap{
+    position: absolute;
+    right: 4px; bottom: 2px;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.62rem;
+    color: var(--brass-bright);
+    letter-spacing: 0.04em;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.6);
+  }
+</style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <p class="eyebrow">异环 ・ 即刻落槌</p>
+      <h1>藏品保管库</h1>
+      <p class="sub">规划被动收入藏品仓库的摆放方式，仓库容量 15 × 8 格，最多99个。藏品方向固定，不会旋转。</p>
+    </header>
+
+    <main class="layout">
+      <section class="panel vault-panel">
+        <p class="panel-title">保管库 <span class="cap">15 × 8</span></p>
+        <p class="current-label" id="currentLabel">当前摆放方式</p>
+        <div class="vault-scroll">
+          <div class="vault-grid" id="vaultGrid"></div>
+        </div>
+        <div class="vault-summary" id="vaultSummary"></div>
+        <div class="manifest-controls" style="margin-top:14px;">
+          <div class="calc-buttons">
+            <button class="calc-btn" data-metric="value">按价值计算摆放</button>
+            <button class="calc-btn primary" data-metric="revenue">按展览收益计算摆放</button>
+            <button class="calc-btn" data-metric="incentive">按激励金收益计算摆放</button>
+          </div>
+          <div class="calc-progress" id="calcProgress" hidden><div class="calc-progress-fill" id="calcProgressFill"></div></div>
+          <span class="calc-pct" id="calcPct" hidden>0%</span>
+        </div>
+
+        <div class="history-section">
+          <div class="history-header">
+            <p class="panel-title" style="margin:0;">摆放纪录 <span class="cap" id="historyCount">0 笔</span></p>
+            <div style="display:flex; gap:6px;">
+              <button class="row-btn" id="compareBtn">对比</button>
+              <button class="row-btn" id="clearHistoryBtn">清空纪录</button>
+            </div>
+          </div>
+          <div class="history-list" id="historyList"></div>
+          <div class="compare-panel" id="comparePanel" hidden></div>
+        </div>
+
+        <div class="quick-section">
+          <div class="history-header">
+            <button class="quick-toggle panel-title" id="quickToggle" type="button">
+              <span class="chev">▸</span>快速新增 <span class="cap">点击预览图直接建立</span>
+            </button>
+          </div>
+          <div class="quick-body" id="quickBody" hidden>
+            <div class="history-header">
+              <label class="quick-default">预设展览收益
+                <input type="number" id="quickDefaultRevenue" placeholder="0" min="0">
+              </label>
+            </div>
+            <div class="quick-grid" id="quickGrid"></div>
+          </div>
+        </div>
+
+        <div class="quick-section">
+          <div class="history-header">
+            <p class="panel-title" style="margin:0;">添加预设 <span class="cap" id="presetCount">0 件</span></p>
+            <button class="row-btn" id="addAllPresetBtn">全部加入</button>
+          </div>
+          <div class="preset-list" id="presetList"></div>
+        </div>
+      </section>
+
+      <section class="panel manifest-panel">
+        <p class="panel-title">藏品清单 <span class="cap" id="listCount">0 件</span></p>
+        <div class="manifest-controls">
+          <button class="primary" id="addBtn">＋ 新增藏品</button>
+          <button id="exportBtn">汇出 JSON</button>
+          <button id="importBtn">汇入 JSON</button>
+          <button id="clearItemsBtn" class="ghost-danger" title="清空目前所有藏品清单">清空藏品</button>
+          <input type="file" id="importFile" accept=".json,application/json" hidden>
+        </div>
+        <div class="manifest-controls">
+          <div class="sort-row">
+            <label for="sortKey">排序</label>
+            <select id="sortKey">
+              <option value="preset">预设顺序</option>
+              <option value="revPerCell">每格展览收益</option>
+              <option value="valPerCell">每格价值</option>
+              <option value="incPerCell">每格激励金收益</option>
+              <option value="size">尺寸</option>
+            </select>
+            <label for="sortDirBtn">方向</label>
+            <button id="sortDirBtn" title="切换升序／降序">升序</button>
+          </div>
+        </div>
+        <div class="list-wrap" id="listWrap"></div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-overlay" id="modalOverlay" hidden>
+    <div class="modal">
+      <h2 id="modalTitle">新增藏品</h2>
+      <label>藏品名称
+        <input type="text" id="inputName" placeholder="例如：黄金怀表">
+      </label>
+      <div class="row2">
+        <label>藏品宽度（格）
+          <input type="number" id="inputWidth" placeholder="1–15" min="1" max="15">
+        </label>
+        <label>藏品高度（格）
+          <input type="number" id="inputHeight" placeholder="1–8" min="1" max="8">
+        </label>
+      </div>
+      <div class="row3">
+        <label>价值
+          <input type="number" id="inputValue" placeholder="0" min="0">
+        </label>
+        <label>展览收益
+          <input type="number" id="inputRevenue" placeholder="0" min="0">
+        </label>
+        <label>激励金收益
+          <input type="number" id="inputIncentive" placeholder="0" min="0">
+        </label>
+      </div>
+      <p class="modal-error" id="modalError"></p>
+      <div class="modal-actions">
+        <button id="cancelBtn">取消</button>
+        <button class="primary" id="confirmBtn">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="confirmOverlay" hidden>
+    <div class="modal">
+      <h2 id="confirmTitle">确认</h2>
+      <p id="confirmMsg" class="confirm-msg"></p>
+      <div class="modal-actions">
+        <button id="confirmCancel">取消</button>
+        <button class="primary" id="confirmOk">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="mergeOverlay" hidden>
+    <div class="modal">
+      <h2 id="mergeTitle">汇入藏品</h2>
+      <p id="mergeMsg" class="confirm-msg"></p>
+      <div class="modal-actions">
+        <button id="mergeCancel">取消</button>
+        <button id="mergeMerge">合并</button>
+        <button class="primary" id="mergeReplace">取代</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  const GRID_W = 15, GRID_H = 8, MAX_LIST = 99;
+
+  // Packing objective: which per-item number the optimizer maximizes.
+  const METRICS = {
+    value:     { key: 'value',     label: '价值' },
+    revenue:   { key: 'revenue',   label: '展览收益' },
+    incentive: { key: 'incentive', label: '激励金收益' }
+  };
+  const CALC_RUN_BUDGET_MS = 2000; // single-run wall-clock budget cap
+  const CALC_RUNS = 1;             // randomized-restart count; set >1 to trade time for more exploration
+  const CALC_MAX_ITERS = 100000;   // iteration soft cap; 30k proved unstable on real lists, so back to 100k for a steadier best
+
+  let items = [];
+  let placements = null;
+  let placedTotal = 0;
+  let sortKey = 'preset';
+  let sortDir = 'asc';
+  // Preferred default direction per sort key; picking a key resets to it.
+  const SORT_DEFAULTS = { preset: 'asc', size: 'asc', revPerCell: 'desc', valPerCell: 'desc', incPerCell: 'desc' };
+  let editingId = null; // null = adding new, otherwise editing this item's id
+
+  let history = [];          // recorded placement versions: { id, index, total, placedCount, placements }
+  let selectedHistoryId = null;
+
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- IndexedDB (client-side persistence) ----------
+  const DB_NAME = 'vault-planner';
+  const DB_VERSION = 1;
+  let dbPromise = null;
+
+  function openDB(){
+    if(dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if(!db.objectStoreNames.contains('items'))   db.createObjectStore('items',   { keyPath: 'id' });
+        if(!db.objectStoreNames.contains('history')) db.createObjectStore('history', { keyPath: 'id' });
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror   = () => reject(req.error);
+    });
+    return dbPromise;
+  }
+
+  async function dbAll(store){
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const req = db.transaction(store, 'readonly').objectStore(store).getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror   = () => reject(req.error);
+    });
+  }
+
+  async function dbReplaceAll(store, values){
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(store, 'readwrite');
+      const os = tx.objectStore(store);
+      os.clear();
+      for(const v of values) os.put(v);
+      tx.oncomplete = () => resolve();
+      tx.onerror    = () => reject(tx.error);
+    });
+  }
+
+  async function persistItems(){ try{ await dbReplaceAll('items', items); }catch(e){ console.error('储存藏品失败', e); } }
+  async function persistHistory(){ try{ await dbReplaceAll('history', history); }catch(e){ console.error('储存纪录失败', e); } }
+
+  function uid(){ return 'i' + Math.random().toString(36).slice(2, 9); }
+
+  function hashStr(s){
+    let h = 0;
+    for(let i=0;i<s.length;i++){ h = (h * 31 + s.charCodeAt(i)) >>> 0; }
+    return h;
+  }
+
+  function colorFor(id){
+    const hue = hashStr(id) % 360;
+    return `hsl(${hue} 52% 40%)`;
+  }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function formatNumber(n){
+    return Math.round(n).toLocaleString('zh-Hant-TW');
+  }
+
+  function formatAvg(n){
+    return (Math.round(n * 10) / 10).toLocaleString('zh-Hant-TW');
+  }
+
+  let toastTimer = null;
+  function notify(msg){
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+  }
+
+  function invalidatePlacements(){
+    placements = null;
+    selectedHistoryId = null;
+  }
+
+  // ---------- Modal (add / edit) ----------
+  function openAddModal(){
+    editingId = null;
+    $('modalTitle').textContent = '新增藏品';
+    $('inputName').value = '';
+    $('inputRevenue').value = '';
+    $('inputValue').value = '';
+    $('inputIncentive').value = '';
+    $('inputWidth').value = '';
+    $('inputHeight').value = '';
+    $('modalError').textContent = '';
+    $('modalOverlay').hidden = false;
+    $('inputName').focus();
+  }
+
+  function openEditModal(id){
+    const it = items.find(i => i.id === id);
+    if(!it) return;
+    editingId = id;
+    $('modalTitle').textContent = '编辑藏品';
+    $('inputName').value = it.name;
+    $('inputRevenue').value = it.revenue;
+    $('inputValue').value = it.value;
+    $('inputIncentive').value = it.incentive;
+    $('inputWidth').value = it.w;
+    $('inputHeight').value = it.h;
+    $('modalError').textContent = '';
+    $('modalOverlay').hidden = false;
+    $('inputName').focus();
+  }
+
+  function closeModal(){ $('modalOverlay').hidden = true; editingId = null; }
+
+  function readModalValues(){
+    const name = $('inputName').value.trim();
+    const value = Math.max(0, parseFloat($('inputValue').value) || 0);
+    const revenue = Math.max(0, parseFloat($('inputRevenue').value) || 0);
+    const incentive = Math.max(0, parseFloat($('inputIncentive').value) || 0);
+    const w = parseInt($('inputWidth').value, 10);
+    const h = parseInt($('inputHeight').value, 10);
+    if(!name) return { error: '请输入藏品名称。' };
+    if(!(Number.isInteger(w) && w >= 1 && w <= GRID_W)) return { error: `宽度需为 1–${GRID_W} 的整数。` };
+    if(!(Number.isInteger(h) && h >= 1 && h <= GRID_H)) return { error: `高度需为 1–${GRID_H} 的整数。` };
+    return { name, value, revenue, incentive, w, h };
+  }
+
+  function confirmModal(){
+    const res = readModalValues();
+    if(res.error){ $('modalError').textContent = res.error; return; }
+
+    if(editingId){
+      const it = items.find(i => i.id === editingId);
+      it.name = res.name; it.value = res.value; it.revenue = res.revenue; it.incentive = res.incentive; it.w = res.w; it.h = res.h;
+      it.qty = it.qty || 1;
+      notify(`已更新「${res.name}」`);
+    } else {
+      if(items.length >= MAX_LIST){ notify(`清单已达上限 ${MAX_LIST} 件，无法再新增。`); return; }
+      const id = uid();
+      items.push({ id, name: res.name, value: res.value, revenue: res.revenue, incentive: res.incentive, w: res.w, h: res.h, qty: 1, color: colorFor(id) });
+      notify(`已新增「${res.name}」`);
+    }
+
+    invalidatePlacements();
+    closeModal();
+    renderList();
+    renderGrid();
+    renderSummary();
+    persistItems();
+  }
+
+  function deleteItem(id){
+    const target = items.find(i => i.id === id);
+    items = items.filter(i => i.id !== id);
+    invalidatePlacements();
+    renderList();
+    renderGrid();
+    renderSummary();
+    persistItems();
+    if(target) notify(`已删除「${target.name}」`);
+  }
+
+  function duplicateItem(id){
+    const it = items.find(i => i.id === id);
+    if(!it) return;
+    const newId = uid();
+    const copy = { id: newId, name: it.name, value: it.value, revenue: it.revenue, incentive: it.incentive, w: it.w, h: it.h, qty: it.qty || 1, color: colorFor(newId) };
+    const idx = items.findIndex(i => i.id === id);
+    items.splice(idx + 1, 0, copy);
+    invalidatePlacements();
+    renderList();
+    renderGrid();
+    renderSummary();
+    persistItems();
+    notify(`已复制「${it.name}」`);
+  }
+
+  // ---------- Export / Import (JSON database file) ----------
+  function exportItems(){
+    if(items.length === 0){ notify('清单是空的，没有可汇出的资料。'); return; }
+    const payload = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      items: items.map(i => ({
+        名称: i.name,
+        宽度: i.w,
+        高度: i.h,
+        数量: i.qty || 1,
+        价值: i.value || 0,
+        展览收益: i.revenue || 0,
+        激励金收益: i.incentive || 0
+      }))
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `藏品资料库-${new Date().toISOString().slice(0,10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    notify('已汇出 JSON 资料库档案');
+  }
+
+  function importItems(file){
+    const reader = new FileReader();
+    reader.onload = () => {
+      let data;
+      try{
+        data = JSON.parse(reader.result);
+      }catch(e){
+        notify('汇入失败：档案不是有效的 JSON。');
+        return;
+      }
+      const rawList = Array.isArray(data) ? data : data.items;
+      if(!Array.isArray(rawList)){
+        notify('汇入失败：找不到藏品阵列（items）。');
+        return;
+      }
+
+      const cleaned = [];
+      let skipped = 0;
+      for(const raw of rawList){
+        // Accept both Chinese-keyed DB format and legacy English-keyed exports.
+        const name = String(raw['名称'] ?? raw.name ?? '').trim();
+        const w = Number(raw['宽度'] ?? raw.w);
+        const h = Number(raw['高度'] ?? raw.h);
+        const value = Number(raw['价值'] ?? raw.value ?? 0);
+        const revenue = Number(raw['展览收益'] ?? raw.revenue ?? 0);
+        const incentive = Number(raw['激励金收益'] ?? raw.incentive ?? 0);
+        const qty = Math.max(1, Math.floor(Number(raw['数量'] ?? raw.qty ?? 1)) || 1);
+        const valid = name &&
+          Number.isFinite(revenue) && revenue >= 0 &&
+          Number.isFinite(value) && value >= 0 &&
+          Number.isFinite(incentive) && incentive >= 0 &&
+          Number.isInteger(w) && w >= 1 && w <= GRID_W &&
+          Number.isInteger(h) && h >= 1 && h <= GRID_H;
+        if(!valid){ skipped++; continue; }
+        const id = uid();
+        const icon = String(raw['图标'] ?? raw.icon ?? '').trim();
+        cleaned.push({ id, name, value, revenue, incentive, w, h, qty, icon, color: colorFor(id) });
+      }
+
+      if(cleaned.length === 0){
+        notify('汇入失败：档案中没有格式正确的藏品资料。');
+        return;
+      }
+
+      const replace = confirm(`即将汇入 ${cleaned.length} 件藏品${skipped ? `（略过 ${skipped} 笔格式错误）` : ''}。\n按「确定」取代目前清单，按「取消」中止汇入。`);
+      if(!replace) return;
+
+      items = cleaned;
+      invalidatePlacements();
+      renderList();
+      renderGrid();
+      renderSummary();
+      persistItems();
+      notify(`已汇入 ${cleaned.length} 件藏品`);
+    };
+    reader.onerror = () => notify('汇入失败：无法读取档案。');
+    reader.readAsText(file);
+  }
+
+  // ---------- Preset roster (real 《异环》 vault collectibles) ----------
+  // Parsed from 藏品预设数据.csv. 形状(列×行) maps directly to w(列) × h(行).
+  // 价值 / 展览收益 / 激励金收益 已依据展柜收益排名图与「藏品资料库-2026-08-25.json」补全。
+  // 30 件预设藏品全部使用真实游戏数据。
+  const PRESET_ITEMS = [
+    { name: '永恒之心',     icon: '💎', w: 1, h: 1, value: 1314520, revenue:   1314, incentive:   7 },
+    { name: '泪滴',         icon: '💧', w: 1, h: 1, value:   50000, revenue:    100, incentive:   5 },
+    { name: '几何摆件',     icon: '🔶', w: 1, h: 1, value:   61803, revenue:    123, incentive:   5 },
+    { name: '混沌谜核',     icon: '🧱', w: 1, h: 1, value:   61740, revenue:    123, incentive:   5 },
+    { name: '超级存储盘',   icon: '📼', w: 2, h: 1, value: 5121024, revenue:   1024, incentive:  14 },
+    { name: '鸣佩',         icon: '🐉', w: 2, h: 1, value:   78800, revenue:    157, incentive:   8 },
+    { name: '图特U盘',      icon: '💾', w: 2, h: 1, value:   76008, revenue:    150, incentive:   8 },
+    { name: '酥酥酥天丼',   icon: '🍤', w: 2, h: 1, value:   29877, revenue:     60, incentive:   6 },
+    { name: '瞩目权柄',     icon: '👑', w: 5, h: 1, value:  288888, revenue:    577, incentive:  25 },
+    { name: '酷辣辣辣条',   icon: '🌶️', w: 1, h: 2, value:  280000, revenue:    280, incentive:  10 },
+    { name: '他山之石',     icon: '🔮', w: 1, h: 2, value:  150051, revenue:    300, incentive:  10 },
+    { name: '碧波天垂',     icon: '🫧', w: 2, h: 2, value: 11235813, revenue:   2244, incentive:  28 },
+    { name: '永生花环',     icon: '💐', w: 2, h: 2, value:  200201, revenue:    400, incentive:  20 },
+    { name: '崭新限量排球', icon: '🏐', w: 2, h: 2, value:   88600, revenue:    177, incentive:  16 },
+    { name: '「摇星」',     icon: '🪄', w: 2, h: 2, value:   31618, revenue:     63, incentive:  12 },
+    { name: '古旧手提箱',   icon: '🧳', w: 3, h: 2, value:  577777, revenue:   1155, incentive:  42 },
+    { name: '未知门禁卡',   icon: '🎫', w: 3, h: 2, value:  366112, revenue:    730, incentive:  30 },
+    { name: '便携式折叠屏', icon: '💻', w: 3, h: 2, value:  239342, revenue:    485, incentive:  24 },
+    { name: '细颈莲纹瓶',   icon: '🏺', w: 1, h: 3, value:  101860, revenue:    204, incentive:  12 },
+    { name: '霜铁交响',     icon: '🍟', w: 2, h: 3, value:   80608, revenue:    161, incentive:  18 },
+    { name: '一簇幽火',     icon: '🔮', w: 3, h: 3, value:  260423, revenue:    520, incentive:  36 },
+    { name: '九格小食',     icon: '🥡', w: 3, h: 3, value:  240208, revenue:    478, incentive:  36 },
+    { name: '吨吨锤',       icon: '🔨', w: 3, h: 3, value:  100000, revenue:    200, incentive:  27 },
+    { name: '白龙王',       icon: '🗡️', w: 1, h: 4, value:  300000, revenue:    600, incentive:  20 },
+    { name: '莹碧翡翠',     icon: '🟢', w: 2, h: 4, value:   81088, revenue:    162, incentive:  24 },
+    { name: '金锦鲤雕像',   icon: '🪙', w: 4, h: 4, value: 22668888, revenue:   4528, incentive: 112 },
+    { name: 'K01 模型',     icon: '🏎️', w: 4, h: 4, value:   59440, revenue:    118, incentive:  48 },
+    { name: '鲸歌',         icon: '🐳', w: 4, h: 4, value:   52000, revenue:    104, incentive:  48 },
+    { name: 'Pendragon 模型', icon: '🚗', w: 5, h: 5, value: 20171210, revenue:   4025, incentive: 175 },
+    { name: '储钱小哼',     icon: '🐷', w: 5, h: 5, value:  500001, revenue:   1000, incentive: 100 }
+  ];
+  // Name -> index inside PRESET_ITEMS, used by the "预设顺序" list sort. Custom items
+  // (not from the preset library) get Infinity and fall to the bottom.
+  const PRESET_ORDER = new Map(PRESET_ITEMS.map((p, i) => [p.name, i]));
+
+  // ---------- In-app confirm dialog ----------
+  let pendingConfirm = null;
+  function openConfirm({ title, msg, okText, onOk }){
+    $('confirmTitle').textContent = title;
+    $('confirmMsg').textContent = msg;
+    $('confirmOk').textContent = okText || '确定';
+    pendingConfirm = onOk;
+    $('confirmOverlay').hidden = false;
+  }
+  function closeConfirm(){
+    $('confirmOverlay').hidden = true;
+    pendingConfirm = null;
+  }
+  function clearItems(){
+    if(items.length === 0){ notify('清单已是空的。'); return; }
+    openConfirm({
+      title: '清空藏品',
+      msg: `确定要清空清单中的 ${items.length} 件藏品吗？\n此动作会一并清除目前的摆放结果，且无法复原。`,
+      okText: '清空',
+      onOk: () => {
+        items = [];
+        invalidatePlacements();
+        renderList(); renderGrid(); renderSummary();
+        persistItems();
+        notify('已清空藏品清单');
+      }
+    });
+  }
+
+  // ---------- Preset library (add individual collectibles) ----------
+  // Clicking the same preset repeatedly only bumps its quantity instead of
+  // creating a new row — presets are matched by name.
+  function addPresetItem(p, delta = 1){
+    const existing = items.find(i => i.name === p.name);
+    if(existing){
+      existing.qty = Math.max(1, (existing.qty || 1) + delta);
+      invalidatePlacements();
+      renderList(); renderGrid(); renderSummary();
+      renderPresetLibrary();
+      persistItems();
+      notify(`「${p.name}」数量调整为 ${existing.qty}`);
+      return;
+    }
+    if(items.length >= MAX_LIST){
+      notify(`清单已达上限 ${MAX_LIST} 件。`);
+      return;
+    }
+    const id = uid();
+    items.push({ id, name: p.name, value: p.value, revenue: p.revenue, incentive: p.incentive, w: p.w, h: p.h, icon: p.icon || '', qty: 1, color: colorFor(id) });
+    invalidatePlacements();
+    renderList(); renderGrid(); renderSummary();
+    renderPresetLibrary();
+    persistItems();
+    notify(`已加入「${p.name}」`);
+  }
+  function addAllPresets(){
+    let added = 0;
+    for(const p of PRESET_ITEMS){
+      const existing = items.find(i => i.name === p.name);
+      if(existing){
+        existing.qty = Math.max(1, (existing.qty || 1) + 1);
+      } else {
+        if(items.length >= MAX_LIST) continue;
+        const id = uid();
+        items.push({ id, name: p.name, value: p.value, revenue: p.revenue, incentive: p.incentive, w: p.w, h: p.h, icon: p.icon || '', qty: 1, color: colorFor(id) });
+      }
+      added++;
+    }
+    invalidatePlacements();
+    renderList(); renderGrid(); renderSummary();
+    renderPresetLibrary();
+    persistItems();
+    notify(`已加入 ${added} 件预设藏品`);
+  }
+  function renderPresetLibrary(){
+    const wrap = $('presetList');
+    wrap.innerHTML = '';
+    for(const p of PRESET_ITEMS){
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'preset-chip';
+      el.title = `加入「${p.name}」 ${p.w}×${p.h}（价值 ${formatNumber(p.value)}）`;
+      const ex = items.find(i => i.name === p.name);
+      const badge = ex ? `<span class="preset-badge">×${ex.qty || 1}</span>` : '';
+      el.innerHTML =
+        (p.icon ? `<span class="preset-ico">${escapeHtml(p.icon)}</span>` : '') +
+        `<span class="preset-name">${escapeHtml(p.name)}</span>` +
+        `<span class="preset-meta">${p.w}×${p.h}・${formatNumber(p.value)}</span>` +
+        badge;
+      el.addEventListener('click', () => addPresetItem(p));
+      wrap.appendChild(el);
+    }
+    const cap = $('presetCount');
+    if(cap) cap.textContent = `${PRESET_ITEMS.length} 件`;
+  }
+
+  // ---------- Sorting / list ----------
+  function sortedItems(){
+    const arr = [...items];
+    arr.sort((a, b) => {
+      let va, vb;
+      if(sortKey === 'name'){
+        return sortDir === 'asc'
+          ? a.name.localeCompare(b.name, 'zh-Hant')
+          : b.name.localeCompare(a.name, 'zh-Hant');
+      }
+      if(sortKey === 'preset'){
+        const ia = PRESET_ORDER.get(a.name);
+        const ib = PRESET_ORDER.get(b.name);
+        va = ia == null ? Infinity : ia;
+        vb = ib == null ? Infinity : ib;
+        if(va === vb) return a.name.localeCompare(b.name, 'zh-Hant');
+        return sortDir === 'asc' ? va - vb : vb - va;
+      }
+      if(sortKey === 'size'){
+        va = a.w * a.h;
+        vb = b.w * b.h;
+        if(va === vb){
+          const am = Math.max(a.w, a.h), bm = Math.max(b.w, b.h);
+          if(am !== bm) return sortDir === 'asc' ? am - bm : bm - am;
+          return a.name.localeCompare(b.name, 'zh-Hant');
+        }
+        return sortDir === 'asc' ? va - vb : vb - va;
+      }
+      if(sortKey === 'revPerCell'){
+        va = (a.revenue || 0) / (a.w * a.h);
+        vb = (b.revenue || 0) / (b.w * b.h);
+      } else if(sortKey === 'valPerCell'){
+        va = (a.value || 0) / (a.w * a.h);
+        vb = (b.value || 0) / (b.w * b.h);
+      } else {
+        va = (a.incentive || 0) / (a.w * a.h);
+        vb = (b.incentive || 0) / (b.w * b.h);
+      }
+      return sortDir === 'asc' ? va - vb : vb - va;
+    });
+    return arr;
+  }
+
+  function renderList(){
+    $('listCount').textContent = `${items.length} 件`;
+    const wrap = $('listWrap');
+    wrap.innerHTML = '';
+
+    if(items.length === 0){
+      wrap.innerHTML = `<div class="empty-state">尚无藏品。<br>点击上方「＋ 新增藏品」开始建立清单，或用「汇入 JSON」载入既有资料。</div>`;
+      return;
+    }
+
+    // How many units of each item actually got placed (matched by itemId).
+    const placedCount = {};
+    if(placements) for(const p of placements) placedCount[p.itemId] = (placedCount[p.itemId] || 0) + 1;
+
+    for(const it of sortedItems()){
+      const avg = it.revenue / (it.w * it.h);
+      const q = it.qty || 1;
+      const inCnt = placedCount[it.id] || 0;
+      let statusCls, statusText;
+      if(!placements){ statusCls = ''; statusText = '待计算'; }
+      else if(inCnt === 0){ statusCls = 'out'; statusText = '未入库'; }
+      else if(inCnt >= q){ statusCls = 'in'; statusText = '已入库'; }
+      else { statusCls = 'partial'; statusText = `已入 ${inCnt}/${q}`; }
+
+      const row = document.createElement('div');
+      row.className = 'item-row';
+      row.innerHTML = `
+        ${it.icon ? `<span class="item-icon">${escapeHtml(it.icon)}</span>` : ''}
+        <div class="swatch" style="background:${it.color}"></div>
+        <div class="info">
+          <div class="name">${escapeHtml(it.name)}</div>
+          <div class="meta">${it.w}×${it.h}格 ・ <span class="rev">展览收益 ${formatNumber(it.revenue)}</span> ・ 每格 ${formatAvg(avg)}</div>
+          <div class="meta sub">价值 ${formatNumber(it.value || 0)} ・ 激励金收益 ${formatNumber(it.incentive || 0)}</div>
+        </div>
+        <div class="qty-ctrl">
+          <button class="qbtn" data-qdec="${it.id}" title="数量 −1">−</button>
+          <span class="qnum">${q}</span>
+          <button class="qbtn" data-qinc="${it.id}" title="数量 ＋1">＋</button>
+        </div>
+        <div class="status ${statusCls}">${statusText}</div>
+        <div class="actions">
+          <button class="row-btn" data-edit="${it.id}">编辑</button>
+          <button class="row-btn" data-dup="${it.id}">复制</button>
+          <button class="ghost-danger" data-del="${it.id}">删除</button>
+        </div>
+      `;
+      wrap.appendChild(row);
+    }
+
+    wrap.querySelectorAll('[data-edit]').forEach(btn => {
+      btn.addEventListener('click', () => openEditModal(btn.getAttribute('data-edit')));
+    });
+    wrap.querySelectorAll('[data-dup]').forEach(btn => {
+      btn.addEventListener('click', () => duplicateItem(btn.getAttribute('data-dup')));
+    });
+    wrap.querySelectorAll('[data-del]').forEach(btn => {
+      btn.addEventListener('click', () => deleteItem(btn.getAttribute('data-del')));
+    });
+    wrap.querySelectorAll('[data-qdec]').forEach(btn => {
+      btn.addEventListener('click', () => changeQty(btn.getAttribute('data-qdec'), -1));
+    });
+    wrap.querySelectorAll('[data-qinc]').forEach(btn => {
+      btn.addEventListener('click', () => changeQty(btn.getAttribute('data-qinc'), 1));
+    });
+  }
+
+  function changeQty(id, delta){
+    const it = items.find(i => i.id === id);
+    if(!it) return;
+    it.qty = Math.max(1, (it.qty || 1) + delta);
+    invalidatePlacements();
+    renderList();
+    renderGrid();
+    renderSummary();
+    persistItems();
+  }
+
+  // ---------- Packing (no rotation — orientation is fixed as entered) ----------
+  // Layer 1: MaxRects (best-short-side-fit). We keep a list of maximal free
+  // rectangles instead of scanning top-left, and for each item pick the position
+  // that leaves the tightest leftover gap. This packs far more densely than the
+  // old first-fit (which always grabbed the top-left corner and fragmented space).
+  function makePacker(){
+    const freeList = [{ x: 0, y: 0, w: GRID_W, h: GRID_H }];
+    function place(w, h){
+      let best = null, bestS1 = Infinity, bestS2 = Infinity;
+      for(const f of freeList){
+        if(f.w >= w && f.h >= h){
+          const s1 = Math.min(f.w - w, f.h - h);
+          const s2 = Math.max(f.w - w, f.h - h);
+          if(s1 < bestS1 || (s1 === bestS1 && s2 < bestS2)){
+            bestS1 = s1; bestS2 = s2; best = { x: f.x, y: f.y };
+          }
+        }
+      }
+      if(!best) return null;
+      carve(best.x, best.y, w, h);
+      return best;
+    }
+    function carve(ux, uy, uw, uh){
+      const next = [];
+      for(const f of freeList){
+        if(ux >= f.x + f.w || ux + uw <= f.x || uy >= f.y + f.h || uy + uh <= f.y){
+          next.push(f); continue;
+        }
+        if(ux > f.x)            next.push({ x: f.x,    y: f.y,    w: ux - f.x,               h: f.h });
+        if(ux + uw < f.x + f.w) next.push({ x: ux+uw,  y: f.y,    w: f.x + f.w - (ux + uw),  h: f.h });
+        if(uy > f.y)            next.push({ x: f.x,    y: f.y,    w: f.w,                    h: uy - f.y });
+        if(uy + uh < f.y + f.h) next.push({ x: f.x,    y: uy+uh,  w: f.w,                    h: f.y + f.h - (uy + uh) });
+      }
+      freeList.length = 0;
+      for(let i = 0; i < next.length; i++){
+        let contained = false;
+        for(let j = 0; j < next.length; j++){
+          if(i === j) continue;
+          const a = next[i], b = next[j];
+          if(b.x <= a.x && b.y <= a.y && b.x + b.w >= a.x + a.w && b.y + b.h >= a.y + a.h){ contained = true; break; }
+        }
+        if(!contained) freeList.push(next[i]);
+      }
+    }
+    return { place, placed: [] };
+  }
+
+  function tryPack(order, score, metricLabel){
+    const p = makePacker();
+    let total = 0;
+
+    for(const it of order){
+      if(it.w > GRID_W || it.h > GRID_H) continue; // can never fit, skip immediately
+      const copies = Math.max(1, it.qty || 1);
+      for(let k = 0; k < copies; k++){
+        const pos = p.place(it.w, it.h);
+        if(!pos) break; // no space left for this item's remaining copies
+        const s = score(it);
+        p.placed.push({ itemId: it.id, name: it.name, revenue: it.revenue, score: s, metricLabel, color: it.color, x: pos.x, y: pos.y, w: it.w, h: it.h, icon: it.icon });
+        total += s;
+      }
+    }
+    return { placed: p.placed, total };
+  }
+
+  function shuffled(arr){
+    const a = [...arr];
+    for(let i = a.length - 1; i > 0; i--){
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  // Chunk the work into ~30ms compute slices separated by a macrotask yield, so the
+  // event loop can repaint the progress bar instead of freezing the tab for the whole
+  // budget. Progress is wall-clock based: (elapsed / budget) maps to the bar fill.
+  const yieldFrame = () => new Promise(r => setTimeout(r, 0));
+
+  async function runCalculation(metricKey, workItems, onProgress, budget){
+    const score = (it) => Number(it[metricKey]) || 0;
+    const metricLabel = METRICS[metricKey].label;
+
+    // Layer 2: smart seed orderings. Best-Fit packing works best when large items
+    // go first (they claim corners, small items fill the gaps), so we seed with
+    // several geometric + value orderings instead of a single density sort.
+    const byArea    = [...workItems].sort((a,b) => (b.w*b.h) - (a.w*a.h));
+    const byMaxDim  = [...workItems].sort((a,b) => Math.max(b.w,b.h) - Math.max(a.w,a.h));
+    const byPerim   = [...workItems].sort((a,b) => 2*(b.w+b.h) - 2*(a.w+a.h));
+    const byScore   = [...workItems].sort((a,b) => score(b) - score(a));
+    const byDensity = [...workItems].sort((a,b) => (score(b)/(b.w*b.h)) - (score(a)/(a.w*a.h)));
+
+    const candidates = [byArea, byMaxDim, byPerim, byScore, byDensity];
+    const iterationTarget = Math.min(400, Math.max(40, workItems.length * 15));
+    for(let i=0; i<iterationTarget; i++) candidates.push(shuffled(workItems));
+
+    let bestResult = null;
+    let bestOrder = null;
+    let iters = 0; // count of tryPack evaluations; bounded by both the wall-clock budget and CALC_MAX_ITERS
+    const start = performance.now();
+    const hitCap = () => iters >= CALC_MAX_ITERS;
+    // Leave ~40% of the time budget for the Layer-3 hill-climb below.
+    const candidateBudget = budget * 0.6;
+
+    // Phase 1: candidates, evaluated in ~30ms chunks so progress keeps updating.
+    let ci = 0;
+    while(ci < candidates.length && !hitCap() && (performance.now() - start) < candidateBudget){
+      const chunkEnd = performance.now() + 30;
+      while(ci < candidates.length && !hitCap() && (performance.now() - start) < candidateBudget && performance.now() < chunkEnd){
+        const order = candidates[ci++];
+        const res = tryPack(order, score, metricLabel);
+        iters++;
+        if(!bestResult ||
+           res.total > bestResult.total ||
+           (res.total === bestResult.total && res.placed.length > bestResult.placed.length)){
+          bestResult = res;
+          bestOrder = order;
+        }
+      }
+      onProgress(Math.min(99, ((performance.now() - start) / budget) * 100), bestResult ? bestResult.total : 0);
+      await yieldFrame();
+    }
+    if(!bestResult){ bestResult = { placed: [], total: 0 }; bestOrder = []; }
+
+    // Layer 3: simulated annealing over orderings. A greedy hill-climb gets stuck
+    // almost immediately — the first ordering already near-maxes and a single swap
+    // rarely improves, so the search plateaus at the very start (the user observed
+    // exactly this). SA accepts worse moves with prob exp(Δ/T) and cools T across the
+    // budget, letting it escape the early local max instead of wasting the time.
+    const perturb = (arr) => {
+      const a = arr.slice();
+      const i = Math.floor(Math.random() * a.length);
+      const j = Math.floor(Math.random() * a.length);
+      [a[i], a[j]] = [a[j], a[i]];
+      return a;
+    };
+    let current = bestOrder.slice();
+    let currentRes = bestResult;
+    const T0 = Math.max(20, (currentRes.total || 100) * 0.06);
+    const coolPerChunk = Math.pow(1e-3, 30 / budget); // cools to ~0.1% of T0 by end of budget
+    let T = T0;
+    while(!hitCap() && (performance.now() - start) < budget){
+      const chunkEnd = performance.now() + 30;
+      while(!hitCap() && (performance.now() - start) < budget && performance.now() < chunkEnd){
+        const cand = perturb(current);
+        const res = tryPack(cand, score, metricLabel);
+        iters++;
+        const delta = res.total - currentRes.total;
+        if(delta >= 0 || Math.random() < Math.exp(delta / T)){
+          current = cand;
+          currentRes = res;
+          if(res.total > bestResult.total ||
+             (res.total === bestResult.total && res.placed.length > bestResult.placed.length)){
+            bestResult = res;
+            bestOrder = cand;
+          }
+        }
+      }
+      onProgress(Math.min(99, ((performance.now() - start) / budget) * 100), bestResult.total);
+      T *= coolPerChunk;
+      await yieldFrame();
+    }
+
+    onProgress(100, bestResult.total);
+    const hitTimeBudget = (performance.now() - start) >= budget;
+    const hitIters = iters >= CALC_MAX_ITERS;
+    return { bestResult, hitTimeBudget, hitIters, metricKey, metricLabel, iters };
+  }
+
+  function showCalcProgress(){
+    $('calcProgress').hidden = false;
+    $('calcPct').hidden = false;
+    setCalcProgress(0, 0);
+  }
+  function setCalcProgress(pct, best){
+    const f = $('calcProgressFill');
+    if(f) f.style.width = Math.max(0, Math.min(100, pct)) + '%';
+    $('calcPct').textContent = Math.floor(pct) + '%' + (best ? ` ・ 当前最佳 ${formatNumber(best)}` : '');
+  }
+  function hideCalcProgress(){
+    $('calcProgress').hidden = true;
+    $('calcPct').hidden = true;
+  }
+
+  async function handleCalculate(metricKey){
+    if(!METRICS[metricKey]) metricKey = 'revenue';
+    if(items.length === 0){
+      notify('尚无藏品，请先新增藏品。');
+      return;
+    }
+
+    const btns = Array.from(document.querySelectorAll('.calc-btn'));
+    btns.forEach(b => { b.disabled = true; });
+
+    // Snapshot items so any edit made during the (now chunked) calculation can't corrupt the run.
+    const workItems = items.map(i => ({ ...i }));
+    showCalcProgress();
+    try{
+      // Single run (CALC_RUNS = 1) of simulated annealing, bounded by both a 2000ms
+      // wall budget and a 30k iteration soft cap (benchmark showed convergence ~10k
+      // at 150-item scale, so 30k is plenty and keeps slow CPUs from spinning).
+      let overallBest = null;
+      let metricLabel = METRICS[metricKey].label;
+      let totalIters = 0;
+      let reachedLimit = false;
+      for(let run = 1; run <= CALC_RUNS; run++){
+        const { bestResult, metricLabel: ml, iters, hitTimeBudget, hitIters } = await runCalculation(
+          metricKey, workItems,
+          (pct, best) => {
+            const shown = Math.max(overallBest ? overallBest.total : 0, best || 0);
+            setCalcProgress((run - 1 + pct / 100) / CALC_RUNS * 100, shown);
+          },
+          CALC_RUN_BUDGET_MS
+        );
+        metricLabel = ml;
+        totalIters += iters || 0;
+        if(!overallBest ||
+           bestResult.total > overallBest.total ||
+           (bestResult.total === overallBest.total && bestResult.placed.length > overallBest.placed.length)){
+          overallBest = bestResult;
+        }
+        if(hitTimeBudget || hitIters) reachedLimit = true;
+      }
+
+      placements = overallBest.placed;
+      placedTotal = overallBest.total;
+
+      const entry = {
+        id: uid(),
+        index: history.length + 1,
+        total: placedTotal,
+        placedCount: placements.length,
+        metricLabel,
+        iters: totalIters,
+        placements: placements.map(p => ({ ...p }))
+      };
+      history.push(entry);
+      selectedHistoryId = entry.id;
+      persistHistory();
+
+      renderGrid();
+      renderSummary(reachedLimit, metricLabel, totalIters);
+      renderList();
+      renderHistory();
+      notify(`计算完成（${metricLabel}），共摆入 ${placements.length} 件、总${metricLabel} ${formatNumber(placedTotal)}`);
+    }catch(err){
+      console.error(err);
+      notify('计算时发生错误，已中止（清单不受影响）。');
+    }finally{
+      hideCalcProgress();
+      btns.forEach(b => { b.disabled = false; });
+    }
+  }
+
+  function selectHistory(id){
+    const entry = history.find(h => h.id === id);
+    if(!entry) return;
+    selectedHistoryId = id;
+    placements = entry.placements.map(p => ({ ...p }));
+    placedTotal = entry.total;
+    renderGrid();
+    renderSummary(undefined, entry.metricLabel, entry.iters);
+    renderList();
+    renderHistory();
+  }
+
+  function clearHistory(){
+    if(history.length === 0) return;
+    const ok = confirm('确定要清空所有摆放纪录吗？此动作无法复原。');
+    if(!ok) return;
+    history = [];
+    selectedHistoryId = null;
+    persistHistory();
+    renderHistory();
+    notify('已清空摆放纪录');
+  }
+
+  function renderHistory(){
+    $('historyCount').textContent = `${history.length} 笔`;
+    const wrap = $('historyList');
+    wrap.innerHTML = '';
+
+    if(history.length === 0){
+      wrap.innerHTML = `<div class="history-empty">尚无纪录・按下「计算摆放」后会在这里留存每一次的结果。</div>`;
+      return;
+    }
+
+    // Newest at the bottom, in the order they were calculated (摆放方式1, 2, 3 ...).
+    for(const entry of history){
+      const row = document.createElement('div');
+      row.className = 'history-row' + (entry.id === selectedHistoryId ? ' active' : '');
+      row.innerHTML = `
+        <span class="h-label">摆放方式 ${entry.index}</span>
+        <span class="h-meta">${entry.metricLabel || '收益'} ${formatNumber(entry.total)} ・ ${entry.placedCount} 件</span>
+      `;
+      row.addEventListener('click', () => selectHistory(entry.id));
+      wrap.appendChild(row);
+    }
+  }
+
+  // ---------- Grid / summary rendering ----------
+  function updateCurrentLabel(){
+    const el = $('currentLabel');
+    if(!placements){ el.textContent = '当前摆放方式（尚未计算）'; return; }
+    const entry = selectedHistoryId ? history.find(h => h.id === selectedHistoryId) : null;
+    el.textContent = entry ? `当前摆放方式 ・ 显示摆放方式 ${entry.index}` : '当前摆放方式';
+  }
+
+  function renderGrid(){
+    updateCurrentLabel();
+    const gridEl = $('vaultGrid');
+    gridEl.innerHTML = '';
+
+    const occ = Array.from({length: GRID_H}, () => Array(GRID_W).fill(null));
+    if(placements){
+      for(const p of placements){
+        for(let dy=0; dy<p.h; dy++){
+          for(let dx=0; dx<p.w; dx++){
+            occ[p.y+dy][p.x+dx] = (dy===0 && dx===0) ? p : 'covered';
+          }
+        }
+      }
+    }
+
+    for(let y=0; y<GRID_H; y++){
+      for(let x=0; x<GRID_W; x++){
+        const state = occ[y][x];
+        if(state === 'covered') continue;
+
+        if(state && typeof state === 'object'){
+          const p = state;
+          const el = document.createElement('div');
+          el.className = 'item-block';
+          el.style.gridColumn = `${x+1} / span ${p.w}`;
+          el.style.gridRow = `${y+1} / span ${p.h}`;
+          el.style.background = p.color;
+          const metricVal = (p.score != null) ? p.score : p.revenue;
+          const ml = p.metricLabel || '收益';
+          const avg = metricVal / (p.w * p.h);
+          el.title = `${p.name} ・ ${p.w}×${p.h} ・ ${ml} ${formatNumber(metricVal)} ・ 每格 ${formatAvg(avg)}`;
+          el.innerHTML = `${p.icon ? `<span class="item-emoji">${escapeHtml(p.icon)}</span>` : ''}<span class="item-name">${escapeHtml(p.name)}</span><span class="item-rev">${formatNumber(metricVal)}</span>`;
+          gridEl.appendChild(el);
+        } else {
+          const el = document.createElement('div');
+          el.className = 'cell';
+          el.style.gridColumn = `${x+1}`;
+          el.style.gridRow = `${y+1}`;
+          el.title = `第 ${y+1} 排・第 ${x+1} 格（空）`;
+          gridEl.appendChild(el);
+        }
+      }
+    }
+  }
+
+  function renderSummary(hitTimeBudget, metricLabel, iters){
+    const el = $('vaultSummary');
+    if(!placements){
+      el.innerHTML = `<span class="summary-pending">尚未计算・新增藏品后选择上方目标进行「计算摆放」</span>`;
+      return;
+    }
+    const ml = metricLabel || '收益';
+    el.innerHTML = `
+      <span>已摆入 <strong>${placements.length}</strong> 件</span>
+      <span class="divider">・</span>
+      <span>本次摆放总${ml} <strong class="mono">${formatNumber(placedTotal)}</strong></span>
+      ${iters != null ? `<span style="font-size:.74rem;opacity:.62;margin-left:6px;">迭代 ${iters.toLocaleString()} 次</span>` : ''}
+      ${hitTimeBudget ? `<br><span class="summary-warn">已达计算上限（时间或迭代次数），结果为目前找到的最佳方案。</span>` : ''}
+    `;
+  }
+
+  // ---------- Quick-add preset grid ----------
+  // 25 preset sizes in a 5×5 grid. Each preset is a rectangle (w, h) with
+  // top-left anchored at (0, 0); the preview shows a 5×5 thumbnail.
+  const QUICK_PRESETS = [
+    { w: 1, h: 1 }, { w: 2, h: 1 }, { w: 3, h: 1 }, { w: 4, h: 1 }, { w: 5, h: 1 },
+    { w: 1, h: 2 }, { w: 2, h: 2 }, { w: 3, h: 2 }, { w: 4, h: 2 }, { w: 5, h: 2 },
+    { w: 1, h: 3 }, { w: 2, h: 3 }, { w: 3, h: 3 }, { w: 4, h: 3 }, { w: 5, h: 3 },
+    { w: 1, h: 4 }, { w: 2, h: 4 }, { w: 3, h: 4 }, { w: 4, h: 4 }, { w: 5, h: 4 },
+    { w: 1, h: 5 }, { w: 2, h: 5 }, { w: 3, h: 5 }, { w: 4, h: 5 }, { w: 5, h: 5 }
+  ];
+
+  function quickAdd(w, h){
+    if(w > GRID_W || h > GRID_H){
+      notify(`尺寸 ${w}×${h} 超过仓库容量 ${GRID_W}×${GRID_H}。`);
+      return;
+    }
+    const name = `藏品 ${w}×${h}`;
+    const existing = items.find(i => i.name === name);
+    if(existing){
+      existing.qty = Math.max(1, (existing.qty || 1) + 1);
+      invalidatePlacements();
+      renderList();
+      renderGrid();
+      renderSummary();
+      persistItems();
+      notify(`「${name}」数量调整为 ${existing.qty}`);
+      return;
+    }
+    if(items.length >= MAX_LIST){
+      notify(`清单已达上限 ${MAX_LIST} 件，无法再新增。`);
+      return;
+    }
+    const id = uid();
+    const defRev = Math.max(0, parseFloat($('quickDefaultRevenue').value) || 0);
+    items.push({ id, name, value: 0, revenue: defRev, incentive: 0, w, h, qty: 1, color: colorFor(id) });
+    invalidatePlacements();
+    renderList();
+    renderGrid();
+    renderSummary();
+    persistItems();
+    notify(defRev ? `已新增「${name}」・展览收益预设 ${formatNumber(defRev)}` : `已新增「${name}」（请记得编辑价值／展览收益／激励金收益）`);
+  }
+
+  function renderQuickGrid(){
+    const wrap = $('quickGrid');
+    wrap.innerHTML = '';
+    for(const p of QUICK_PRESETS){
+      // Every thumbnail is a full 5×5 grid: the top-left w×h cells are lit
+      // (brass), the rest stay dark — exactly like the reference preview.
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = 'quick-cell';
+      cell.style.gridTemplateColumns = `repeat(5, 1fr)`;
+      cell.style.gridTemplateRows = `repeat(5, 1fr)`;
+      cell.title = `新增 ${p.w}×${p.h} 的藏品（点击直接建立）`;
+
+      for(let y=0; y<5; y++){
+        for(let x=0; x<5; x++){
+          const px = document.createElement('div');
+          px.className = 'px' + (x < p.w && y < p.h ? ' on' : '');
+          cell.appendChild(px);
+        }
+      }
+      const cap = document.createElement('span');
+      cap.className = 'qcap';
+      cap.textContent = `${p.w}×${p.h}`;
+      cell.appendChild(cap);
+
+      cell.addEventListener('click', () => quickAdd(p.w, p.h));
+      wrap.appendChild(cell);
+    }
+  }
+
+  // ---------- Wiring ----------
+  $('addBtn').addEventListener('click', openAddModal);
+  $('cancelBtn').addEventListener('click', closeModal);
+  $('confirmBtn').addEventListener('click', confirmModal);
+  $('modalOverlay').addEventListener('click', (e) => { if(e.target.id === 'modalOverlay') closeModal(); });
+  document.addEventListener('keydown', (e) => {
+    if(e.key === 'Escape'){
+      if(!$('modalOverlay').hidden) closeModal();
+      else if(!$('confirmOverlay').hidden) closeConfirm();
+    }
+    if(e.key === 'Enter' && !$('modalOverlay').hidden) confirmModal();
+  });
+
+  $('sortKey').addEventListener('change', (e) => {
+    sortKey = e.target.value;
+    sortDir = SORT_DEFAULTS[sortKey] || 'asc';
+    $('sortDirBtn').textContent = sortDir === 'asc' ? '升序' : '降序';
+    renderList();
+  });
+  $('sortDirBtn').addEventListener('click', () => {
+    sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+    $('sortDirBtn').textContent = sortDir === 'asc' ? '升序' : '降序';
+    renderList();
+  });
+
+  document.querySelectorAll('.calc-btn').forEach(b => {
+    b.addEventListener('click', () => handleCalculate(b.getAttribute('data-metric')));
+  });
+
+  $('exportBtn').addEventListener('click', exportItems);
+  $('clearItemsBtn').addEventListener('click', clearItems);
+  $('addAllPresetBtn').addEventListener('click', addAllPresets);
+  $('importBtn').addEventListener('click', () => $('importFile').click());
+  $('importFile').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if(file) importItems(file);
+    e.target.value = '';
+  });
+
+  $('clearHistoryBtn').addEventListener('click', clearHistory);
+
+  // In-app confirm dialog
+  $('confirmCancel').addEventListener('click', closeConfirm);
+  $('confirmOk').addEventListener('click', () => { const fn = pendingConfirm; closeConfirm(); if(fn) fn(); });
+  $('confirmOverlay').addEventListener('click', (e) => { if(e.target.id === 'confirmOverlay') closeConfirm(); });
+
+  // Quick-add collapsible (collapsed by default)
+  (function setupQuickCollapse(){
+    const btn = $('quickToggle');
+    const body = $('quickBody');
+    const chev = btn.querySelector('.chev');
+    let collapsed = true;
+    function apply(){ body.hidden = collapsed; chev.textContent = collapsed ? '▸' : '▾'; }
+    btn.addEventListener('click', () => { collapsed = !collapsed; apply(); });
+    apply();
+  })();
+
+  // Quick-add default revenue (persisted across reloads)
+  const QUICK_DEF_KEY = 'vault-quick-default-rev';
+  const quickDef = $('quickDefaultRevenue');
+  quickDef.value = localStorage.getItem(QUICK_DEF_KEY) || '';
+  quickDef.addEventListener('change', () => localStorage.setItem(QUICK_DEF_KEY, quickDef.value));
+
+  renderQuickGrid();
+  renderPresetLibrary();
+
+  // Load persisted data from IndexedDB, then render everything that depends on it.
+  (async function initLoad(){
+    try{
+      const [savedItems, savedHistory] = await Promise.all([dbAll('items'), dbAll('history')]);
+      if(savedItems && savedItems.length){
+        items = savedItems.map(it => ({ ...it, color: it.color || colorFor(it.id), qty: it.qty || 1 }));
+      }
+      if(savedHistory && savedHistory.length){
+        history = savedHistory.slice().sort((a, b) => a.index - b.index);
+      }
+    }catch(e){
+      console.error('载入本地资料库失败，将以空白清单开启', e);
+    }
+    renderList();
+    renderGrid();
+    renderSummary();
+    renderHistory();
+  })();
+})();
+</script>
+</body>
+</html>
