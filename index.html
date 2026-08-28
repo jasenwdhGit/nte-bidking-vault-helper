@@ -216,13 +216,17 @@
     border-color: var(--brass);
     background: rgba(198,161,91,0.1);
   }
+  .history-row .h-text{ display: flex; flex-direction: column; gap: 3px; min-width: 0; }
   .history-row .h-label{ color: var(--ivory); font-weight: 600; }
   .history-row .h-meta{
     font-family: "IBM Plex Mono", monospace;
     color: var(--muted);
     font-size: 0.76rem;
   }
+  .history-row .h-meta b{ color: var(--brass-bright); font-weight: 600; }
   .history-row.active .h-meta{ color: var(--brass-bright); }
+  .history-row .h-count{ font-family: "IBM Plex Mono", monospace; color: var(--muted); font-size: 0.76rem; white-space: nowrap; flex: 0 0 auto; }
+  .history-row.active .h-count{ color: var(--brass-bright); }
 
   /* ---------- Manifest (right) ---------- */
   .manifest-panel{ flex: 1 1 380px; min-width: 320px; }
@@ -629,9 +633,9 @@
         <div class="vault-summary" id="vaultSummary"></div>
         <div class="manifest-controls" style="margin-top:14px;">
           <div class="calc-buttons">
-            <button class="calc-btn" data-metric="value">按价值计算摆放</button>
+            <button class="calc-btn primary" data-metric="value">按价值计算摆放</button>
             <button class="calc-btn primary" data-metric="revenue">按展览收益计算摆放</button>
-            <button class="calc-btn" data-metric="incentive">按激励金收益计算摆放</button>
+            <button class="calc-btn primary" data-metric="incentive">按激励金收益计算摆放</button>
           </div>
           <div class="calc-progress" id="calcProgress" hidden><div class="calc-progress-fill" id="calcProgressFill"></div></div>
           <span class="calc-pct" id="calcPct" hidden>0%</span>
@@ -639,10 +643,10 @@
 
         <div class="history-section">
           <div class="history-header">
-            <p class="panel-title" style="margin:0;">摆放纪录 <span class="cap" id="historyCount">0 笔</span></p>
+            <p class="panel-title" style="margin:0;">摆放记录 <span class="cap" id="historyCount">0 笔</span></p>
             <div style="display:flex; gap:6px;">
               <button class="row-btn" id="compareBtn">对比</button>
-              <button class="row-btn" id="clearHistoryBtn">清空纪录</button>
+              <button class="row-btn" id="clearHistoryBtn">清空记录</button>
             </div>
           </div>
           <div class="history-list" id="historyList"></div>
@@ -1368,7 +1372,7 @@
         const pos = p.place(it.w, it.h);
         if(!pos) break; // no space left for this item's remaining copies
         const s = score(it);
-        p.placed.push({ itemId: it.id, name: it.name, revenue: it.revenue, score: s, metricLabel, color: it.color, x: pos.x, y: pos.y, w: it.w, h: it.h, icon: it.icon });
+        p.placed.push({ itemId: it.id, name: it.name, value: it.value, revenue: it.revenue, incentive: it.incentive, score: s, metricLabel, color: it.color, x: pos.x, y: pos.y, w: it.w, h: it.h, icon: it.icon });
         total += s;
       }
     }
@@ -1537,10 +1541,16 @@
       placements = overallBest.placed;
       placedTotal = overallBest.total;
 
+      const tv = placements.reduce((s, p) => s + (Number(p.value) || 0), 0);
+      const tr = placements.reduce((s, p) => s + (Number(p.revenue) || 0), 0);
+      const ti = placements.reduce((s, p) => s + (Number(p.incentive) || 0), 0);
       const entry = {
         id: uid(),
         index: history.length + 1,
         total: placedTotal,
+        totalValue: tv,
+        totalRevenue: tr,
+        totalIncentive: ti,
         placedCount: placements.length,
         metricLabel,
         iters: totalIters,
@@ -1554,7 +1564,7 @@
       renderSummary(reachedLimit, metricLabel, totalIters);
       renderList();
       renderHistory();
-      notify(`计算完成（${metricLabel}），共摆入 ${placements.length} 件、总${metricLabel} ${formatNumber(placedTotal)}`);
+      notify(`计算完成（${metricLabel}）・摆入 ${placements.length} 件・价值 ${formatNumber(tv)} / 展览 ${formatNumber(tr)} / 激励 ${formatNumber(ti)}`);
     }catch(err){
       console.error(err);
       notify('计算时发生错误，已中止（清单不受影响）。');
@@ -1578,13 +1588,13 @@
 
   function clearHistory(){
     if(history.length === 0) return;
-    const ok = confirm('确定要清空所有摆放纪录吗？此动作无法复原。');
+    const ok = confirm('确定要清空所有摆放记录吗？此动作无法复原。');
     if(!ok) return;
     history = [];
     selectedHistoryId = null;
     persistHistory();
     renderHistory();
-    notify('已清空摆放纪录');
+    notify('已清空摆放记录');
   }
 
   function renderHistory(){
@@ -1593,17 +1603,24 @@
     wrap.innerHTML = '';
 
     if(history.length === 0){
-      wrap.innerHTML = `<div class="history-empty">尚无纪录・按下「计算摆放」后会在这里留存每一次的结果。</div>`;
+      wrap.innerHTML = `<div class="history-empty">尚无记录・按下「计算摆放」后会在这里留存每一次的结果。</div>`;
       return;
     }
 
     // Newest at the bottom, in the order they were calculated (摆放方式1, 2, 3 ...).
     for(const entry of history){
+      const placed = entry.placements || [];
+      const tv = entry.totalValue != null ? entry.totalValue : placed.reduce((s, p) => s + (Number(p.value) || 0), 0);
+      const tr = entry.totalRevenue != null ? entry.totalRevenue : placed.reduce((s, p) => s + (Number(p.revenue) || 0), 0);
+      const ti = entry.totalIncentive != null ? entry.totalIncentive : placed.reduce((s, p) => s + (Number(p.incentive) || 0), 0);
       const row = document.createElement('div');
       row.className = 'history-row' + (entry.id === selectedHistoryId ? ' active' : '');
       row.innerHTML = `
-        <span class="h-label">摆放方式 ${entry.index}</span>
-        <span class="h-meta">${entry.metricLabel || '收益'} ${formatNumber(entry.total)} ・ ${entry.placedCount} 件</span>
+        <div class="h-text">
+          <span class="h-label">摆放方式 ${entry.index}</span>
+          <span class="h-meta">价值 <b>${formatNumber(tv)}</b> ・ 展览 <b>${formatNumber(tr)}</b> ・ 激励 <b>${formatNumber(ti)}</b></span>
+        </div>
+        <span class="h-count">${entry.placedCount} 件</span>
       `;
       row.addEventListener('click', () => selectHistory(entry.id));
       wrap.appendChild(row);
@@ -1649,7 +1666,7 @@
           const metricVal = (p.score != null) ? p.score : p.revenue;
           const ml = p.metricLabel || '收益';
           const avg = metricVal / (p.w * p.h);
-          el.title = `${p.name} ・ ${p.w}×${p.h} ・ ${ml} ${formatNumber(metricVal)} ・ 每格 ${formatAvg(avg)}`;
+          el.title = `${p.name} ・ ${p.w}×${p.h} ・ 优化目标 ${ml} ${formatNumber(metricVal)}（每格 ${formatAvg(avg)}）\n价值 ${formatNumber(p.value || 0)} ・ 展览收益 ${formatNumber(p.revenue || 0)} ・ 激励金 ${formatNumber(p.incentive || 0)}`;
           el.innerHTML = `${p.icon ? `<span class="item-emoji">${escapeHtml(p.icon)}</span>` : ''}<span class="item-name">${escapeHtml(p.name)}</span><span class="item-rev">${formatNumber(metricVal)}</span>`;
           gridEl.appendChild(el);
         } else {
@@ -1671,10 +1688,19 @@
       return;
     }
     const ml = metricLabel || '收益';
+    const totalValue = placements.reduce((s, p) => s + (Number(p.value) || 0), 0);
+    const totalRevenue = placements.reduce((s, p) => s + (Number(p.revenue) || 0), 0);
+    const totalIncentive = placements.reduce((s, p) => s + (Number(p.incentive) || 0), 0);
     el.innerHTML = `
       <span>已摆入 <strong>${placements.length}</strong> 件</span>
       <span class="divider">・</span>
-      <span>本次摆放总${ml} <strong class="mono">${formatNumber(placedTotal)}</strong></span>
+      <span>本次以 <strong style="color:var(--brass-bright)">${ml}</strong> 为目标</span>
+      <br>
+      <span>价值 <strong class="mono">${formatNumber(totalValue)}</strong></span>
+      <span class="divider">・</span>
+      <span>展览收益 <strong class="mono">${formatNumber(totalRevenue)}</strong></span>
+      <span class="divider">・</span>
+      <span>激励金收益 <strong class="mono">${formatNumber(totalIncentive)}</strong></span>
       ${iters != null ? `<span style="font-size:.74rem;opacity:.62;margin-left:6px;">迭代 ${iters.toLocaleString()} 次</span>` : ''}
       ${hitTimeBudget ? `<br><span class="summary-warn">已达计算上限（时间或迭代次数），结果为目前找到的最佳方案。</span>` : ''}
     `;
