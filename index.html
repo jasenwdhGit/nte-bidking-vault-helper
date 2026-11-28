@@ -357,12 +357,22 @@
   }
   .qty-ctrl .qbtn:hover{ background: rgba(198,161,91,0.14); border-color: var(--brass); }
   .qty-ctrl .qnum{
-    min-width: 20px;
+    width: 40px;
+    min-width: 40px;
+    height: 22px;
+    padding: 0 2px;
     text-align: center;
     font-family: "IBM Plex Mono", monospace;
     font-size: 0.82rem;
     color: var(--ivory);
+    background: var(--bg-panel-raised);
+    border: 1px solid var(--brass-dim);
+    border-radius: 5px;
+    -moz-appearance: textfield;
   }
+  .qty-ctrl .qnum::-webkit-inner-spin-button,
+  .qty-ctrl .qnum::-webkit-outer-spin-button{ -webkit-appearance: none; margin: 0; }
+  .qty-ctrl .qnum:focus{ outline: none; border-color: var(--brass); }
   .item-row .actions{ display: flex; gap: 6px; flex: 0 0 auto; }
 
   .empty-state{
@@ -1302,7 +1312,7 @@
         </div>
         <div class="qty-ctrl">
           <button class="qbtn" data-qdec="${it.id}" title="数量 −1">−</button>
-          <span class="qnum">${q}</span>
+          <input class="qnum" type="number" min="1" step="1" value="${q}" data-qinput="${it.id}" aria-label="数量">
           <button class="qbtn" data-qinc="${it.id}" title="数量 ＋1">＋</button>
         </div>
         <div class="status ${statusCls}">${statusText}</div>
@@ -1330,6 +1340,30 @@
     wrap.querySelectorAll('[data-qinc]').forEach(btn => {
       btn.addEventListener('click', () => changeQty(btn.getAttribute('data-qinc'), 1));
     });
+    wrap.querySelectorAll('[data-qinput]').forEach(input => {
+      input.addEventListener('change', () => setQty(input.getAttribute('data-qinput'), input.value));
+      input.addEventListener('keydown', (e) => { if(e.key === 'Enter') input.blur(); });
+    });
+  }
+
+  function setQty(id, raw){
+    const it = items.find(i => i.id === id);
+    if(!it) return;
+    const cur = Math.max(1, it.qty || 1);
+    const next = Math.max(1, Math.floor(Number(raw) || 0));
+    if(Number(raw) < 1 || !Number.isFinite(Number(raw))){
+      notify('数量需为至少 1 的整数。');
+      renderList();
+      return;
+    }
+    const capErr = capacityError(next - cur);
+    if(capErr){ notify(capErr); renderList(); return; }
+    it.qty = next;
+    invalidatePlacements();
+    renderList();
+    renderGrid();
+    renderSummary();
+    persistItems();
   }
 
   function changeQty(id, delta){
