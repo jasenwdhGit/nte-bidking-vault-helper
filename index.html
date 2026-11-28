@@ -1447,6 +1447,76 @@
     return { placed: p.placed, total };
   }
 
+  // Rebalance the result under the two hard constraints: item count (MAX_PLACED)
+  // and grid area. A pure per-cell-density fill can hit the count cap while
+  // leaving cells empty (e.g. 99x 1x1 diamonds = 99 items / 99 cells, 21 wasted).
+  // The fix enumerates how many high-value LARGE pieces to include, fills the
+  // remaining item slots with the best small pieces, then actually packs the
+  // combination to verify it fits. Best valid total wins.
+  // Classic case: 92 diamonds (1x1, 1314) + 7 bibo (2x2, 2244) =
+  // 99 items / 120 cells / 136596, vs 99 diamonds = 130086.
+  function rebalanceFill(result, workItems, score, metricLabel){
+    const CELLS = GRID_W * GRID_H;
+    const area = (it) => it.w * it.h;
+    const usable = workItems.filter(it => it.w <= GRID_W && it.h <= GRID_H);
+    const bigs = usable.filter(it => area(it) > 1).sort((a,b) => score(b) - score(a)).slice(0, 6);
+    const smalls = usable.filter(it => area(it) === 1).sort((a,b) => score(b) - score(a));
+    const bestSmall = smalls[0];
+    let best = null;
+    let nodes = 0;
+    const NODE_CAP = 20000; // guard against combinatorial blow-up
+
+    // Enumerate counts for the top large pieces; fill leftover slots with the
+    // highest-value 1x1 piece. Bounded by MAX_PLACED so recursion stays tiny.
+    function rec(i, cnt, cells, total, counts){
+      if(cnt > MAX_PLACED || cells > CELLS || ++nodes > NODE_CAP) return;
+      if(i >= bigs.length){
+        let t = total, c = cnt, cc = cells;
+        const cs = counts.slice();
+        if(bestSmall && c < MAX_PLACED && cc < CELLS){
+          const add = Math.min(MAX_PLACED - c, CELLS - cc, Math.max(1, bestSmall.qty || 1));
+          const ex = cs.find(x => x.it === bestSmall);
+          if(ex) ex.n += add; else cs.push({ it: bestSmall, n: add });
+          t += score(bestSmall) * add; c += add; cc += add;
+        }
+        if(!best || t > best.total) best = { total: t, counts: cs };
+        return;
+      }
+      const it = bigs[i];
+      const maxN = Math.min(Math.max(1, it.qty || 1),
+                            Math.floor(MAX_PLACED / area(it)),
+                            Math.floor((CELLS - cells) / area(it)));
+      for(let n = 0; n <= maxN; n++){
+        const cs = counts.slice();
+        if(n > 0) cs.push({ it, n });
+        rec(i + 1, cnt + n, cells + n * area(it), total + score(it) * n, cs);
+      }
+    }
+    rec(0, 0, 0, 0, []);
+    if(!best || best.total <= result.total) return result; // search already optimal
+
+    // Actually pack the recomputed combination (large first, small last), then
+    // only accept it if every piece genuinely fits without overlap.
+    const p = makePacker();
+    const placed = [];
+    let packedTotal = 0;
+    const order = best.counts.slice().sort((a,b) => area(b.it) - area(a.it));
+    for(const c of order){
+      const it = c.it;
+      for(let k = 0; k < c.n; k++){
+        const pos = p.place(it.w, it.h);
+        if(!pos) return result; // couldn't fit — keep the searched result
+        const s = score(it);
+        placed.push({ itemId: it.id, name: it.name, value: it.value, revenue: it.revenue,
+          incentive: it.incentive, score: s, metricLabel, color: it.color,
+          x: pos.x, y: pos.y, w: it.w, h: it.h, icon: it.icon });
+        packedTotal += s;
+      }
+    }
+    if(packedTotal <= result.total) return result;
+    return { placed, total: packedTotal };
+  }
+
   function shuffled(arr){
     const a = [...arr];
     for(let i = a.length - 1; i > 0; i--){
@@ -1468,13 +1538,29 @@
     // Layer 2: smart seed orderings. Best-Fit packing works best when large items
     // go first (they claim corners, small items fill the gaps), so we seed with
     // several geometric + value orderings instead of a single density sort.
-    const byArea    = [...workItems].sort((a,b) => (b.w*b.h) - (a.w*a.h));
+    // Note: because the result is capped by COUNT (MAX_PLACED), not just by area,
+    // a pure per-cell density sort can waste cells — e.g. it fills all 99 slots
+    // with 1x1 high-density items and leaves 21 cells empty. Seeding with big
+    // items first (byArea / byDensityThenArea) lets a few large pieces claim
+    // those cells while keeping the item count within the cap.
+    const area    = (it) => it.w * it.h;
+    const density = (it) => score(it) / area(it);
+    const byArea    = [...workItems].sort((a,b) => area(b) - area(a));
     const byMaxDim  = [...workItems].sort((a,b) => Math.max(b.w,b.h) - Math.max(a.w,a.h));
     const byPerim   = [...workItems].sort((a,b) => 2*(b.w+b.h) - 2*(a.w+a.h));
     const byScore   = [...workItems].sort((a,b) => score(b) - score(a));
-    const byDensity = [...workItems].sort((a,b) => (score(b)/(b.w*b.h)) - (score(a)/(a.w*a.h)));
+    const byDensity = [...workItems].sort((a,b) => density(b) - density(a));
+    // Per-cell density desc, AREA desc as tie-break: when several items share
+    // the same density (e.g. diamond 1314/1 and big pieces), larger ones come
+    // first so they occupy cells that a 1x1-only fill would leave unused.
+    const byDensityThenArea = [...workItems].sort((a,b) =>
+      (Math.abs(density(b) - density(a)) > 1e-9) ? density(b) - density(a) : area(b) - area(a));
+    // Score-per-item desc, area desc tie-break: favours high total-value pieces
+    // while still claiming corners first.
+    const byScoreThenArea = [...workItems].sort((a,b) =>
+      score(b) - score(a) || area(b) - area(a));
 
-    const candidates = [byArea, byMaxDim, byPerim, byScore, byDensity];
+    const candidates = [byArea, byMaxDim, byPerim, byScore, byDensity, byDensityThenArea, byScoreThenArea];
     const iterationTarget = Math.min(400, Math.max(40, workItems.length * 15));
     for(let i=0; i<iterationTarget; i++) candidates.push(shuffled(workItems));
 
@@ -1606,8 +1692,13 @@
         if(hitTimeBudget || hitIters) reachedLimit = true;
       }
 
-      placements = overallBest.placed;
-      placedTotal = overallBest.total;
+      // Rebalance under the two hard constraints (item count + grid area):
+      // the search can hit the count cap with cells left empty (e.g. 99x 1x1).
+      // Recompute the best large/small mix, verify it packs, and keep it if better.
+      const finalScore = (it) => Number(it[metricKey]) || 0;
+      const rebalanced = rebalanceFill(overallBest, workItems, finalScore, metricLabel);
+      placements = rebalanced.placed;
+      placedTotal = rebalanced.total;
 
       const sums = sumMetrics(placements);
       const entry = {
