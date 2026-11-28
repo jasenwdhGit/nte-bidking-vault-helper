@@ -216,13 +216,17 @@
     border-color: var(--brass);
     background: rgba(198,161,91,0.1);
   }
+  .history-row .h-text{ display: flex; flex-direction: column; gap: 3px; min-width: 0; }
   .history-row .h-label{ color: var(--ivory); font-weight: 600; }
   .history-row .h-meta{
     font-family: "IBM Plex Mono", monospace;
     color: var(--muted);
     font-size: 0.76rem;
   }
+  .history-row .h-meta b{ color: var(--brass-bright); font-weight: 600; }
   .history-row.active .h-meta{ color: var(--brass-bright); }
+  .history-row .h-count{ font-family: "IBM Plex Mono", monospace; color: var(--muted); font-size: 0.76rem; white-space: nowrap; flex: 0 0 auto; }
+  .history-row.active .h-count{ color: var(--brass-bright); }
 
   /* ---------- Manifest (right) ---------- */
   .manifest-panel{ flex: 1 1 380px; min-width: 320px; }
@@ -616,7 +620,7 @@
     <header>
       <p class="eyebrow">异环 ・ 即刻落槌</p>
       <h1>藏品保管库</h1>
-      <p class="sub">规划被动收入藏品仓库的摆放方式，仓库容量 15 × 8 格，最多99个。藏品方向固定，不会旋转。</p>
+      <p class="sub">规划被动收入藏品仓库的摆放方式，仓库容量 15 × 8 格，摆放结果最多 99 件；藏品清单不设上限。藏品方向固定，不会旋转。</p>
     </header>
 
     <main class="layout">
@@ -639,10 +643,10 @@
 
         <div class="history-section">
           <div class="history-header">
-            <p class="panel-title" style="margin:0;">摆放纪录 <span class="cap" id="historyCount">0 笔</span></p>
+            <p class="panel-title" style="margin:0;">摆放记录 <span class="cap" id="historyCount">0 笔</span></p>
             <div style="display:flex; gap:6px;">
               <button class="row-btn" id="compareBtn">对比</button>
-              <button class="row-btn" id="clearHistoryBtn">清空纪录</button>
+              <button class="row-btn" id="clearHistoryBtn">清空记录</button>
             </div>
           </div>
           <div class="history-list" id="historyList"></div>
@@ -762,7 +766,9 @@
 
 <script>
 (function(){
-  const GRID_W = 15, GRID_H = 8, MAX_LIST = 99;
+  const GRID_W = 15, GRID_H = 8;
+  const MAX_LIST = Infinity;   // 藏品清单：数量不设上限
+  const MAX_PLACED = 99;       // 保管库摆放结果：最多 99 件（含数量）
 
   // Packing objective: which per-item number the optimizer maximizes.
   const METRICS = {
@@ -871,6 +877,23 @@
     selectedHistoryId = null;
   }
 
+  // ---------- Capacity: no cap (MAX_LIST = Infinity) ----------
+  // Counts actual units including per-row quantities. All mutations go through
+  // capacityError(), which never blocks while MAX_LIST is Infinity.
+  function totalItemCount(){
+    let n = 0;
+    for(const it of items) n += Math.max(1, Math.floor(it.qty || 1));
+    return n;
+  }
+  function remainingCapacity(){ return Math.max(0, MAX_LIST - totalItemCount()); }
+  function capacityError(want){
+    const have = totalItemCount();
+    const room = Math.max(0, MAX_LIST - have);
+    return want > room
+      ? `已达物品上限 ${MAX_LIST} 个（含数量）・目前 ${have} 个，最多还能增加 ${room} 个。`
+      : null;
+  }
+
   // ---------- Modal (add / edit) ----------
   function openAddModal(){
     editingId = null;
@@ -927,7 +950,8 @@
       it.qty = it.qty || 1;
       notify(`已更新「${res.name}」`);
     } else {
-      if(items.length >= MAX_LIST){ notify(`清单已达上限 ${MAX_LIST} 件，无法再新增。`); return; }
+      const capErr = capacityError(1);
+      if(capErr){ notify(capErr); return; }
       const id = uid();
       items.push({ id, name: res.name, value: res.value, revenue: res.revenue, incentive: res.incentive, w: res.w, h: res.h, qty: 1, color: colorFor(id) });
       notify(`已新增「${res.name}」`);
@@ -955,8 +979,11 @@
   function duplicateItem(id){
     const it = items.find(i => i.id === id);
     if(!it) return;
+    const copies = Math.max(1, Math.floor(it.qty || 1));
+    const capErr = capacityError(copies);
+    if(capErr){ notify(capErr); return; }
     const newId = uid();
-    const copy = { id: newId, name: it.name, value: it.value, revenue: it.revenue, incentive: it.incentive, w: it.w, h: it.h, qty: it.qty || 1, color: colorFor(newId) };
+    const copy = { id: newId, name: it.name, value: it.value, revenue: it.revenue, incentive: it.incentive, w: it.w, h: it.h, qty: copies, color: colorFor(newId) };
     const idx = items.findIndex(i => i.id === id);
     items.splice(idx + 1, 0, copy);
     invalidatePlacements();
@@ -1012,7 +1039,7 @@
       }
 
       const cleaned = [];
-      let skipped = 0;
+      let skipped = 0, skippedByCap = 0, importCount = 0;
       for(const raw of rawList){
         // Accept both Chinese-keyed DB format and legacy English-keyed exports.
         const name = String(raw['名称'] ?? raw.name ?? '').trim();
@@ -1029,6 +1056,8 @@
           Number.isInteger(w) && w >= 1 && w <= GRID_W &&
           Number.isInteger(h) && h >= 1 && h <= GRID_H;
         if(!valid){ skipped++; continue; }
+        if(importCount + qty > MAX_LIST){ skippedByCap++; continue; }
+        importCount += qty;
         const id = uid();
         const icon = String(raw['图标'] ?? raw.icon ?? '').trim();
         cleaned.push({ id, name, value, revenue, incentive, w, h, qty, icon, color: colorFor(id) });
@@ -1039,7 +1068,8 @@
         return;
       }
 
-      const replace = confirm(`即将汇入 ${cleaned.length} 件藏品${skipped ? `（略过 ${skipped} 笔格式错误）` : ''}。\n按「确定」取代目前清单，按「取消」中止汇入。`);
+      const limitNote = skippedByCap ? `（略过 ${skippedByCap} 笔・超出 ${MAX_LIST} 个上限）` : '';
+      const replace = confirm(`即将汇入 ${cleaned.length} 件藏品${skipped ? `（略过 ${skipped} 笔格式错误）` : ''}${limitNote}。\n按「确定」取代目前清单，按「取消」中止汇入。`);
       if(!replace) return;
 
       items = cleaned;
@@ -1056,17 +1086,20 @@
 
   // ---------- Preset roster (real 《异环》 vault collectibles) ----------
   // Parsed from 藏品预设数据.csv. 形状(列×行) maps directly to w(列) × h(行).
-  // 价值 / 展览收益 / 激励金收益 已依据展柜收益排名图与「藏品资料库-2026-08-25.json」补全。
-  // 30 件预设藏品全部使用真实游戏数据。
+  // 价值 / 展览收益 / 激励金收益 依据展柜收益排名图与「藏品资料库-2026-11-28.json」补全。
+  // 35 件预设藏品全部使用真实游戏数据。
   const PRESET_ITEMS = [
     { name: '永恒之心',     icon: '💎', w: 1, h: 1, value: 1314520, revenue:   1314, incentive:   7 },
     { name: '泪滴',         icon: '💧', w: 1, h: 1, value:   50000, revenue:    100, incentive:   5 },
     { name: '几何摆件',     icon: '🔶', w: 1, h: 1, value:   61803, revenue:    123, incentive:   5 },
     { name: '混沌谜核',     icon: '🧱', w: 1, h: 1, value:   61740, revenue:    123, incentive:   5 },
+    { name: '烟云盏',       icon: '🍵', w: 1, h: 1, value:  500000, revenue:   1000, incentive:   7 },
     { name: '超级存储盘',   icon: '📼', w: 2, h: 1, value: 5121024, revenue:   1024, incentive:  14 },
     { name: '鸣佩',         icon: '🐉', w: 2, h: 1, value:   78800, revenue:    157, incentive:   8 },
     { name: '图特U盘',      icon: '💾', w: 2, h: 1, value:   76008, revenue:    150, incentive:   8 },
     { name: '酥酥酥天丼',   icon: '🍤', w: 2, h: 1, value:   29877, revenue:     60, incentive:   6 },
+    { name: '翠刀',         icon: '🗡️', w: 3, h: 1, value: 8989898, revenue:   1797, incentive:  21 },
+    { name: '最爱的披萨',   icon: '🍕', w: 3, h: 1, value:   29977, revenue:     59, incentive:   9 },
     { name: '瞩目权柄',     icon: '👑', w: 5, h: 1, value:  288888, revenue:    577, incentive:  25 },
     { name: '酷辣辣辣条',   icon: '🌶️', w: 1, h: 2, value:  280000, revenue:    280, incentive:  10 },
     { name: '他山之石',     icon: '🔮', w: 1, h: 2, value:  150051, revenue:    300, incentive:  10 },
@@ -1084,6 +1117,8 @@
     { name: '吨吨锤',       icon: '🔨', w: 3, h: 3, value:  100000, revenue:    200, incentive:  27 },
     { name: '白龙王',       icon: '🗡️', w: 1, h: 4, value:  300000, revenue:    600, incentive:  20 },
     { name: '莹碧翡翠',     icon: '🟢', w: 2, h: 4, value:   81088, revenue:    162, incentive:  24 },
+    { name: '家用电影机',   icon: '🎬', w: 3, h: 4, value: 3210000, revenue:   3210, incentive:  84 },
+    { name: '家用游戏机',   icon: '🎮', w: 3, h: 4, value:  119211, revenue:    238, incentive:  36 },
     { name: '金锦鲤雕像',   icon: '🪙', w: 4, h: 4, value: 22668888, revenue:   4528, incentive: 112 },
     { name: 'K01 模型',     icon: '🏎️', w: 4, h: 4, value:   59440, revenue:    118, incentive:  48 },
     { name: '鲸歌',         icon: '🐳', w: 4, h: 4, value:   52000, revenue:    104, incentive:  48 },
@@ -1128,35 +1163,33 @@
   // creating a new row — presets are matched by name.
   function addPresetItem(p, delta = 1){
     const existing = items.find(i => i.name === p.name);
+    const cur = existing ? Math.max(1, existing.qty || 1) : 0;
+    const next = Math.max(1, cur + delta);
+    const capErr = capacityError(next - cur);
+    if(capErr){ notify(capErr); return; }
     if(existing){
-      existing.qty = Math.max(1, (existing.qty || 1) + delta);
+      existing.qty = next;
       invalidatePlacements();
       renderList(); renderGrid(); renderSummary();
-      renderPresetLibrary();
       persistItems();
       notify(`「${p.name}」数量调整为 ${existing.qty}`);
-      return;
-    }
-    if(items.length >= MAX_LIST){
-      notify(`清单已达上限 ${MAX_LIST} 件。`);
       return;
     }
     const id = uid();
     items.push({ id, name: p.name, value: p.value, revenue: p.revenue, incentive: p.incentive, w: p.w, h: p.h, icon: p.icon || '', qty: 1, color: colorFor(id) });
     invalidatePlacements();
     renderList(); renderGrid(); renderSummary();
-    renderPresetLibrary();
     persistItems();
     notify(`已加入「${p.name}」`);
   }
   function addAllPresets(){
     let added = 0;
     for(const p of PRESET_ITEMS){
+      if(capacityError(1)) continue;
       const existing = items.find(i => i.name === p.name);
       if(existing){
         existing.qty = Math.max(1, (existing.qty || 1) + 1);
       } else {
-        if(items.length >= MAX_LIST) continue;
         const id = uid();
         items.push({ id, name: p.name, value: p.value, revenue: p.revenue, incentive: p.incentive, w: p.w, h: p.h, icon: p.icon || '', qty: 1, color: colorFor(id) });
       }
@@ -1164,7 +1197,6 @@
     }
     invalidatePlacements();
     renderList(); renderGrid(); renderSummary();
-    renderPresetLibrary();
     persistItems();
     notify(`已加入 ${added} 件预设藏品`);
   }
@@ -1234,6 +1266,7 @@
   }
 
   function renderList(){
+    renderPresetLibrary(); // 清单任何变动都同步预设库的数量徽标
     $('listCount').textContent = `${items.length} 件`;
     const wrap = $('listWrap');
     wrap.innerHTML = '';
@@ -1302,7 +1335,11 @@
   function changeQty(id, delta){
     const it = items.find(i => i.id === id);
     if(!it) return;
-    it.qty = Math.max(1, (it.qty || 1) + delta);
+    const cur = Math.max(1, it.qty || 1);
+    const next = Math.max(1, cur + delta);
+    const capErr = capacityError(next - cur);
+    if(capErr){ notify(capErr); return; }
+    it.qty = next;
     invalidatePlacements();
     renderList();
     renderGrid();
@@ -1365,10 +1402,11 @@
       if(it.w > GRID_W || it.h > GRID_H) continue; // can never fit, skip immediately
       const copies = Math.max(1, it.qty || 1);
       for(let k = 0; k < copies; k++){
+        if(p.placed.length >= MAX_PLACED) return { placed: p.placed, total }; // 摆放结果上限 99 件
         const pos = p.place(it.w, it.h);
         if(!pos) break; // no space left for this item's remaining copies
         const s = score(it);
-        p.placed.push({ itemId: it.id, name: it.name, revenue: it.revenue, score: s, metricLabel, color: it.color, x: pos.x, y: pos.y, w: it.w, h: it.h, icon: it.icon });
+        p.placed.push({ itemId: it.id, name: it.name, value: it.value, revenue: it.revenue, incentive: it.incentive, score: s, metricLabel, color: it.color, x: pos.x, y: pos.y, w: it.w, h: it.h, icon: it.icon });
         total += s;
       }
     }
@@ -1537,6 +1575,7 @@
       placements = overallBest.placed;
       placedTotal = overallBest.total;
 
+      const sums = sumMetrics(placements);
       const entry = {
         id: uid(),
         index: history.length + 1,
@@ -1544,6 +1583,7 @@
         placedCount: placements.length,
         metricLabel,
         iters: totalIters,
+        sums,
         placements: placements.map(p => ({ ...p }))
       };
       history.push(entry);
@@ -1578,15 +1618,40 @@
 
   function clearHistory(){
     if(history.length === 0) return;
-    const ok = confirm('确定要清空所有摆放纪录吗？此动作无法复原。');
+    const ok = confirm('确定要清空所有摆放记录吗？此动作无法复原。');
     if(!ok) return;
     history = [];
     selectedHistoryId = null;
     persistHistory();
     renderHistory();
-    notify('已清空摆放纪录');
+    notify('已清空摆放记录');
   }
 
+  function sumMetrics(list){
+    let value = 0, revenue = 0, incentive = 0;
+    for(const p of list){
+      value     += Number(p.value)     || 0;
+      revenue   += Number(p.revenue)   || 0;
+      incentive += Number(p.incentive) || 0;
+    }
+    return { value, revenue, incentive };
+  }
+  function historySums(entry){
+    if(entry.sums) return entry.sums;
+    if(entry.totalValue != null || entry.totalRevenue != null || entry.totalIncentive != null){
+      return { value: Number(entry.totalValue) || 0, revenue: Number(entry.totalRevenue) || 0, incentive: Number(entry.totalIncentive) || 0 };
+    }
+    const list = entry.placements || [];
+    const s = sumMetrics(list);
+    // Legacy records may not carry all three fields; fall back to the stored total.
+    if(!s.value && !s.revenue && !s.incentive){
+      const ml = entry.metricLabel || '';
+      if(ml.indexOf('价值') >= 0) s.value = entry.total || 0;
+      else if(ml.indexOf('激励') >= 0) s.incentive = entry.total || 0;
+      else s.revenue = entry.total || 0;
+    }
+    return s;
+  }
   function renderHistory(){
     $('historyCount').textContent = `${history.length} 笔`;
     const wrap = $('historyList');
@@ -1601,9 +1666,13 @@
     for(const entry of history){
       const row = document.createElement('div');
       row.className = 'history-row' + (entry.id === selectedHistoryId ? ' active' : '');
+      const s = historySums(entry);
       row.innerHTML = `
-        <span class="h-label">摆放方式 ${entry.index}</span>
-        <span class="h-meta">${entry.metricLabel || '收益'} ${formatNumber(entry.total)} ・ ${entry.placedCount} 件</span>
+        <div class="h-text">
+          <span class="h-label">摆放方式 ${entry.index}</span>
+          <span class="h-meta">价值 <b>${formatNumber(s.value)}</b> ・ 展览 <b>${formatNumber(s.revenue)}</b> ・ 激励 <b>${formatNumber(s.incentive)}</b></span>
+        </div>
+        <span class="h-count">${entry.placedCount} 件</span>
       `;
       row.addEventListener('click', () => selectHistory(entry.id));
       wrap.appendChild(row);
@@ -1698,6 +1767,8 @@
     }
     const name = `藏品 ${w}×${h}`;
     const existing = items.find(i => i.name === name);
+    const capErr = capacityError(1);
+    if(capErr){ notify(capErr); return; }
     if(existing){
       existing.qty = Math.max(1, (existing.qty || 1) + 1);
       invalidatePlacements();
@@ -1706,10 +1777,6 @@
       renderSummary();
       persistItems();
       notify(`「${name}」数量调整为 ${existing.qty}`);
-      return;
-    }
-    if(items.length >= MAX_LIST){
-      notify(`清单已达上限 ${MAX_LIST} 件，无法再新增。`);
       return;
     }
     const id = uid();
