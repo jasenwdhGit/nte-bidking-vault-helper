@@ -786,7 +786,7 @@
     revenue:   { key: 'revenue',   label: '展览收益' },
     incentive: { key: 'incentive', label: '激励金收益' }
   };
-  const CALC_RUN_BUDGET_MS = 2000; // single-run wall-clock budget cap
+  const CALC_RUN_BUDGET_MS = 10000; // single-run wall-clock budget cap
   const CALC_RUNS = 1;             // randomized-restart count; set >1 to trade time for more exploration
   const CALC_MAX_ITERS = 100000;   // iteration soft cap; 30k proved unstable on real lists, so back to 100k for a steadier best
 
@@ -1461,7 +1461,6 @@
     const usable = workItems.filter(it => it.w <= GRID_W && it.h <= GRID_H);
     const bigs = usable.filter(it => area(it) > 1).sort((a,b) => score(b) - score(a)).slice(0, 6);
     const smalls = usable.filter(it => area(it) === 1).sort((a,b) => score(b) - score(a));
-    const bestSmall = smalls[0];
     let best = null;
     let nodes = 0;
     const NODE_CAP = 20000; // guard against combinatorial blow-up
@@ -1473,11 +1472,15 @@
       if(i >= bigs.length){
         let t = total, c = cnt, cc = cells;
         const cs = counts.slice();
-        if(bestSmall && c < MAX_PLACED && cc < CELLS){
-          const add = Math.min(MAX_PLACED - c, CELLS - cc, Math.max(1, bestSmall.qty || 1));
-          const ex = cs.find(x => x.it === bestSmall);
-          if(ex) ex.n += add; else cs.push({ it: bestSmall, n: add });
-          t += score(bestSmall) * add; c += add; cc += add;
+        // Fill leftover slots/cells with ALL 1x1 pieces in descending value,
+        // not just the single best one (e.g. 56 diamonds + 43 smoke cups).
+        for(const s of smalls){
+          if(c >= MAX_PLACED || cc >= CELLS) break;
+          const add = Math.min(MAX_PLACED - c, CELLS - cc, Math.max(1, s.qty || 1));
+          if(add <= 0) continue;
+          const ex = cs.find(x => x.it === s);
+          if(ex) ex.n += add; else cs.push({ it: s, n: add });
+          t += score(s) * add; c += add; cc += add;
         }
         if(!best || t > best.total) best = { total: t, counts: cs };
         return;
@@ -1666,9 +1669,8 @@
     const workItems = items.map(i => ({ ...i }));
     showCalcProgress();
     try{
-      // Single run (CALC_RUNS = 1) of simulated annealing, bounded by both a 2000ms
-      // wall budget and a 30k iteration soft cap (benchmark showed convergence ~10k
-      // at 150-item scale, so 30k is plenty and keeps slow CPUs from spinning).
+      // Single run (CALC_RUNS = 1) of simulated annealing, bounded by both a 10s
+      // wall budget and a 100k iteration soft cap — whichever hits first.
       let overallBest = null;
       let metricLabel = METRICS[metricKey].label;
       let totalIters = 0;
